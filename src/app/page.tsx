@@ -17,7 +17,7 @@ export default function Home() {
 
             <h1
               id="hero-title"
-              className="text-tertiary text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl"
+              className="text-tertiary text-5xl font-modula tracking-tight sm:text-6xl lg:text-7xl"
             >
               Museo Tito Pomponi
             </h1>
@@ -79,7 +79,6 @@ export default function Home() {
           />
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            
             {/* Exhibitions */}
             <article className="rounded-lg border border-border bg-background p-6 transition-shadow hover:shadow-md">
               <h3 className="text-xl font-semibold text-tertiary">
@@ -119,9 +118,7 @@ export default function Home() {
 
             {/* Collections */}
             <article className="rounded-lg border border-border bg-background p-6 transition-shadow hover:shadow-md">
-              <h3 className="text-xl font-semibold text-tertiary">
-                Archivo
-              </h3>
+              <h3 className="text-xl font-semibold text-tertiary">Archivo</h3>
 
               <p className="mt-3 text-sm leading-relaxed text-foreground/75">
                 Explorá nuestro repositorio de fotografías, videos y registros
@@ -136,8 +133,6 @@ export default function Home() {
                 <span aria-hidden="true">→</span>
               </Link>
             </article>
-
-            
           </div>
         </div>
       </section>

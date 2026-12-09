@@ -269,67 +269,61 @@ export default function AboutPage() {
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
           <div className="space-y-6">
             <SectionTitle
-              eyebrow="Encontranos"
+              eyebrow="¡Visitanos!"
               title="Ubicación del museo"
-              description="Conocé dónde estamos y cómo llegar para visitar nuestro patrimonio."
+              description=""
             />
-
-            <div className="flex aspect-[16/9] items-center justify-center rounded-xl border border-border bg-surface p-8 text-center">
-              <div className="space-y-3">
-                <MapPin
-                  size={40}
-                  strokeWidth={1.2}
-                  className="mx-auto text-secondary"
-                />
-                <p className="font-medium text-tertiary">
-                  [Mapa o ubicación del museo]
-                </p>
-                <p className="text-sm text-foreground/60">
-                  [Dirección completa, localidad y provincia]
-                </p>
-                <p className="text-sm text-secondary">[Link a Google Maps]</p>
-              </div>
+            {/* Map placeholder */}
+            <div className="flex aspect-[16/9] items-center justify-center rounded-xl  bg-surface text-center">
+              <iframe
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3311.0739963684637!2d-60.84219010834659!3d-33.91349507227942!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x95b8390012abf111%3A0x7138d313dd442d53!2sMuseo%20Tito%20Pomponi!5e0!3m2!1ses-419!2sar!4v1796854179020!5m2!1ses-419!2sar"
+                title="Ubicación del Museo Tito Pomponi en Google Maps"
+                className="aspect-[16/9] w-full rounded-lg border border-border"
+                allowFullScreen
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+              ></iframe>
             </div>
           </div>
 
           <div className="space-y-6">
             <SectionTitle
-              eyebrow="Seguí en contacto"
+              eyebrow="¡Contactanos!"
               title="Encontranos en redes"
-              description="Conocé nuestras novedades, actividades y publicaciones."
+              description=""
             />
 
             <div className="space-y-4 rounded-xl border border-border bg-surface p-6">
               <div className="flex items-center gap-3">
-                <FaInstagram size={22} className="text-secondary" />
-                <div>
-                  <p className="font-medium text-tertiary">Instagram</p>
-                  <p className="text-sm text-foreground/60">
-                    [Link a Instagram]
-                  </p>
-                </div>
+                <a
+                  href="https://www.instagram.com/museotitopomponi/"
+                  target="_blank"
+                  className="flex items-center gap-2 hover:text-secondary transition-colors"
+                >
+                  <FaInstagram size={22} className="text-secondary" />
+                  @museotitopomponi
+                </a>
               </div>
 
               <div className="flex items-center gap-3">
-                <FaFacebookF size={22} className="text-secondary" />
-                <div>
-                  <p className="font-medium text-tertiary">Facebook</p>
-                  <p className="text-sm text-foreground/60">
-                    [Link a Facebook]
-                  </p>
-                </div>
+                <a
+                  href="https://www.instagram.com/museotitopomponi/"
+                  target="_blank"
+                  className="flex items-center gap-2 hover:text-secondary transition-colors"
+                >
+                  <FaFacebookF size={22} className="text-secondary" />
+                  Museo Tito Pomponi
+                </a>
               </div>
 
               <div className="flex items-center gap-3">
-                <Mail size={22} className="text-secondary" />
-                <div>
-                  <p className="font-medium text-tertiary">
-                    Correo electrónico
-                  </p>
-                  <p className="text-sm text-foreground/60">
-                    [Correo electrónico oficial]
-                  </p>
-                </div>
+                <a
+                  href="mailto:info@museotitopomponi.org"
+                  className="flex items-center gap-2 hover:text-secondary transition-colors"
+                >
+                  <Mail size={22} className="text-secondary" />
+                  [Correo electrónico oficial]
+                </a>
               </div>
             </div>
 

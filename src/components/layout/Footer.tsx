@@ -6,7 +6,7 @@ import { connection } from "next/server";
 export default async function Footer() {
   await connection();
   return (
-    <footer className="text-foreground">
+    <footer className="text-foreground bg-secondary/15">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
           {/* Museum information */}
