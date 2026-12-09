@@ -13,11 +13,9 @@
 }
 
 @theme inline {
+  /* Colors */
   --secondaryackground: var(--background);
   --color-foreground: var(--foreground);
-
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
 
   --color-primary: var(--primary);
   --color-secondary: var(--secondary);
@@ -25,6 +23,12 @@
 
   --color-surface: var(--surface);
   --color-border: var(--border);
+
+  /* Typography */
+  --font-sans: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  --font-mono: var(--font-geist-mono), Consolas, monospace;
+  --font-modula:
+    var(--font-modula), var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
 /* @media (prefers-color-scheme: dark) {
@@ -38,4 +42,15 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family:
+    var(--font-modula), var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  color: var(--foreground);
 }
