@@ -9,6 +9,8 @@ import {
   Phone,
   Share2,
 } from "lucide-react";
+import { FaInstagram, FaFacebookF } from "react-icons/fa6";
+
 
 import SectionTitle from "@/components/ui/SectionTitle";
 
@@ -25,7 +27,7 @@ export default function ContactPage() {
       <section className="bg-surface">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
           <SectionTitle
-            eyebrow="Estamos para recibirte"
+            eyebrow=""
             title="Contacto y visitas"
             description="Encontrá nuestra información de contacto, consultá los horarios de atención y organizá tu visita al Museo Tito Pomponi."
           />
@@ -89,9 +91,12 @@ export default function ContactPage() {
             </p>
 
             <div className="mt-4 space-y-2 text-sm font-medium">
-              <p className="text-secondary">Instagram: [Link a Instagram]</p>
+              <FaInstagram size={22} className="text-secondary" />
+              {/* usar a */}
+              <p className="text-secondary">@museotitopomponi</p>
 
-              <p className="text-secondary">Facebook: [Link a Facebook]</p>
+              <FaFacebookF size={22} className="text-secondary" />
+              <p className="text-secondary">[Link a Facebook para crearlo]</p>
             </div>
           </article>
         </div>

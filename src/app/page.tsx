@@ -7,30 +7,30 @@ export default function Home() {
       {/* Hero section */}
       <section
         aria-labelledby="hero-title"
-        className="bg-tertiary text-background"
+        className="bg-background text-foreground"
       >
         <div className="mx-auto grid min-h-[65svh] max-w-7xl items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8 lg:py-24">
           <div className="space-y-6">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-background/70">
+            {/* <p className="text-sm font-semibold uppercase tracking-[0.2em] text-background/70">
               Historia · Patrimonio · Identidad
-            </p>
+            </p> */}
 
             <h1
               id="hero-title"
-              className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl"
+              className="text-tertiary text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl"
             >
               Museo Tito Pomponi
             </h1>
 
-            <p className="max-w-xl text-lg leading-relaxed text-background/80 sm:text-xl">
+            <p className="text-tertiary max-w-xl text-lg leading-relaxed text-background/80 sm:text-xl">
               Preservando el Alma y la Forja de Mariano H. Alfonzo.
             </p>
 
             <Link
-              href="/about"
+              href="/contact"
               className="inline-flex items-center justify-center rounded-md bg-secondary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary"
             >
-              Conocer el museo
+              Visitar el museo
             </Link>
           </div>
 
@@ -79,6 +79,8 @@ export default function Home() {
           />
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            
+            {/* Exhibitions */}
             <article className="rounded-lg border border-border bg-background p-6 transition-shadow hover:shadow-md">
               <h3 className="text-xl font-semibold text-tertiary">
                 Exposiciones
@@ -98,25 +100,7 @@ export default function Home() {
               </Link>
             </article>
 
-            <article className="rounded-lg border border-border bg-background p-6 transition-shadow hover:shadow-md">
-              <h3 className="text-xl font-semibold text-tertiary">
-                Colecciones
-              </h3>
-
-              <p className="mt-3 text-sm leading-relaxed text-foreground/75">
-                Explorá nuestro archivo de fotografías, videos y registros
-                históricos.
-              </p>
-
-              <Link
-                href="/collections"
-                className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-secondary hover:text-tertiary"
-              >
-                Explorar colecciones
-                <span aria-hidden="true">→</span>
-              </Link>
-            </article>
-
+            {/* Events */}
             <article className="rounded-lg border border-border bg-background p-6 transition-shadow hover:shadow-md">
               <h3 className="text-xl font-semibold text-tertiary">Eventos</h3>
 
@@ -132,6 +116,28 @@ export default function Home() {
                 <span aria-hidden="true">→</span>
               </Link>
             </article>
+
+            {/* Collections */}
+            <article className="rounded-lg border border-border bg-background p-6 transition-shadow hover:shadow-md">
+              <h3 className="text-xl font-semibold text-tertiary">
+                Archivo
+              </h3>
+
+              <p className="mt-3 text-sm leading-relaxed text-foreground/75">
+                Explorá nuestro repositorio de fotografías, videos y registros
+                históricos.
+              </p>
+
+              <Link
+                href="/collections"
+                className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-secondary hover:text-tertiary"
+              >
+                Explorar archivo
+                <span aria-hidden="true">→</span>
+              </Link>
+            </article>
+
+            
           </div>
         </div>
       </section>
@@ -139,7 +145,7 @@ export default function Home() {
       {/* Contact section */}
       <section className="mx-auto max-w-7xl px-4 py-20 text-center sm:px-6 lg:px-8">
         <SectionTitle
-          eyebrow="Te esperamos"
+          eyebrow="¡Te esperamos!"
           title="Visitá el museo"
           description="Consultá nuestra ubicación, horarios y medios de contacto para organizar tu visita."
           align="center"
@@ -149,7 +155,7 @@ export default function Home() {
           href="/contact"
           className="inline-flex items-center justify-center rounded-md bg-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-tertiary"
         >
-          Información de contacto
+          Contacto
         </Link>
       </section>
     </main>

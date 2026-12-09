@@ -1,5 +1,6 @@
 import Link from "next/link";
 import NavLinks from "./NavLinks";
+import Image from "next/image";
 
 export default function Header() {
   return (
@@ -8,10 +9,17 @@ export default function Header() {
         {/* Museum logo */}
         <Link
           href="/"
-          className="text-lg font-bold tracking-tight text-tertiary transition-colors hover:text-secondary sm:text-xl"
+          className="flex items-center gap-2 text-lg font-bold tracking-tight text-tertiary transition-colors hover:text-secondary sm:text-xl"
           aria-label="Museo Tito Pomponi - Inicio"
         >
-          Museo Tito Pomponi
+          <span>Museo Tito Pomponi</span>
+          <Image
+            src="/images/logos/logo-cuadrados.png"
+            alt="Museo Tito Pomponi"
+            width={2457}
+            height={945}
+            className="h-10 w-10 object-contain sm:h-30 sm:w-30"
+          priority/>
         </Link>
 
         {/* Navigation */}

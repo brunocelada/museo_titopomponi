@@ -9,7 +9,7 @@ export default function NavFooter() {
           <li key={item.href}>
             <Link
               href={item.href}
-              className="text-sm text-background/75 transition-colors hover:text-background"
+              className="text-sm text-foreground/75 transition-colors hover:text-foreground"
             >
               {item.label}
             </Link>
