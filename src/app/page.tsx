@@ -18,6 +18,14 @@ export const metadata: Metadata = {
     siteName: "Museo Tito Pomponi",
     url: "/",
     title: "Museo Tito Pomponi | Historia y patrimonio",
+    images: [
+  {
+    url: "/images/logos/logo_v1.png",
+    width: 1200,
+    height: 630,
+    alt: "Museo Tito Pomponi",
+  },
+],
     description:
       "Conocé la historia del museo, explorá sus exposiciones y colecciones, y descubrí el patrimonio de Mariano H. Alfonzo.",
   },
@@ -27,7 +35,9 @@ export const metadata: Metadata = {
     title: "Museo Tito Pomponi | Historia y patrimonio",
     description:
       "Conocé la historia del museo, explorá sus exposiciones y colecciones, y descubrí el patrimonio de Mariano H. Alfonzo.",
+    images: ["/images/logos/logo_v1.png"],
   },
+  
 };
 
 export default function Home() {

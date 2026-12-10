@@ -45,11 +45,21 @@ export const metadata: Metadata = {
     siteName: "Museo Tito Pomponi",
     title: "Museo Tito Pomponi",
     description: siteDescription,
+    images: [
+  {
+    url: "/images/logos/logo_v1.png",
+    width: 1200,
+    height: 630,
+    alt: "Museo Tito Pomponi",
+  },
+],
   },
 
   twitter: {
     title: "Museo Tito Pomponi",
     description: siteDescription,
+    card: "summary_large_image",
+images: ["/images/logos/logo_v1.png"],
   },
 
   robots: {
