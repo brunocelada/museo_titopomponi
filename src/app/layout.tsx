@@ -5,6 +5,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Suspense } from "react";
 import localFont from "next/font/local";
+import { siteUrl, isPreviewDeployment } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,12 +24,43 @@ const modulaRound = localFont({
   weight: "400",
 });
 
+const siteDescription =
+  "Museo Tito Pomponi, ubicado en Mariano H. Alfonzo, partido de Pergamino, provincia de Buenos Aires. Conocé su historia, exposiciones, colecciones y actividades culturales.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+
   title: {
     default: "Museo Tito Pomponi",
     template: "%s | Museo Tito Pomponi",
   },
-  description: "Preservando el Alma y la Forja de Mariano H. Alfonzo",
+
+  description: siteDescription,
+
+  applicationName: "Museo Tito Pomponi",
+
+  openGraph: {
+    type: "website",
+    locale: "es_AR",
+    siteName: "Museo Tito Pomponi",
+    title: "Museo Tito Pomponi",
+    description: siteDescription,
+  },
+
+  twitter: {
+    title: "Museo Tito Pomponi",
+    description: siteDescription,
+  },
+
+  robots: {
+    index: !isPreviewDeployment,
+    follow: !isPreviewDeployment,
+    googleBot: {
+      index: !isPreviewDeployment,
+      follow: !isPreviewDeployment,
+      "max-image-preview": "large",
+    },
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
