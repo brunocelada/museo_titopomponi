@@ -1,5 +1,44 @@
 import Link from "next/link";
 import SectionTitle from "@/components/ui/SectionTitle";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Historia y patrimonio de Mariano H. Alfonzo",
+
+  description:
+    "Conocé el Museo Tito Pomponi, su historia y el patrimonio de Mariano H. Alfonzo. Explorá exposiciones, colecciones, actividades culturales e información para visitar el museo.",
+
+  alternates: {
+    canonical: "/",
+  },
+
+  openGraph: {
+    type: "website",
+    locale: "es_AR",
+    siteName: "Museo Tito Pomponi",
+    url: "/",
+    title: "Museo Tito Pomponi | Historia y patrimonio",
+    images: [
+  {
+    url: "/images/logos/logo_v1.png",
+    width: 1200,
+    height: 630,
+    alt: "Museo Tito Pomponi",
+  },
+],
+    description:
+      "Conocé la historia del museo, explorá sus exposiciones y colecciones, y descubrí el patrimonio de Mariano H. Alfonzo.",
+  },
+
+  twitter: {
+    card: "summary",
+    title: "Museo Tito Pomponi | Historia y patrimonio",
+    description:
+      "Conocé la historia del museo, explorá sus exposiciones y colecciones, y descubrí el patrimonio de Mariano H. Alfonzo.",
+    images: ["/images/logos/logo_v1.png"],
+  },
+  
+};
 
 export default function Home() {
   return (
