@@ -1,6 +1,8 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
+#added
 bc_resources
+media-library
 
 # dependencies
 /node_modules
