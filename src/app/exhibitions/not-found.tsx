@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Landmark } from "lucide-react";
+import { Home, Landmark } from "lucide-react";
 
 export default function ExhibitionsNotFound() {
   return (
@@ -35,7 +35,7 @@ export default function ExhibitionsNotFound() {
             href="/"
             className="inline-flex items-center justify-center gap-2 rounded-md border border-tertiary px-6 py-3 text-sm font-semibold text-tertiary transition-colors hover:bg-tertiary hover:text-white"
           >
-            <ArrowLeft size={17} />
+            <Home size={17} />
             Volver al inicio
           </Link>
         </div>

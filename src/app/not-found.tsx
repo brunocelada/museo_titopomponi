@@ -44,13 +44,13 @@ export default function NotFound() {
 
         {/* Additional navigation */}
         <div className="mt-12 border-t border-border pt-6">
-          <Link
+          {/* <Link
             href="/"
             className="inline-flex items-center gap-2 text-sm font-medium text-secondary transition-colors hover:text-tertiary"
           >
             <ArrowLeft size={16} />
             Regresar al sitio del museo
-          </Link>
+          </Link> */}
         </div>
       </div>
     </main>

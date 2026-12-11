@@ -22,7 +22,7 @@ function ActiveNavigationLink({ item, onClick }: NavigationLinkProps) {
       href={item.href}
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
-      className={`block rounded-md px-4 py-4 text-sm font-medium transition-colors md:px-0 ${
+      className={`block rounded-md px-4 py-4 text-sm lg:text-lg font-medium transition-colors md:px-0 ${
         isActive
           ? "text-tertiary font-bold hover:text-secondary"
           : "text-foreground hover:text-secondary"
@@ -95,7 +95,7 @@ export default function NavLinks() {
                 <Link
                   href={item.href}
                   onClick={closeMenu}
-                  className="block rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors hover:text-secondary md:px-0"
+                  className="block rounded-md px-3 py-2 text-sm lg:text-lg font-medium text-foreground transition-colors hover:text-secondary md:px-0"
                 >
                   {item.label}
                 </Link>
