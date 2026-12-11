@@ -9,6 +9,7 @@ import {
   Phone,
   Share2,
 } from "lucide-react";
+import { FaInstagram, FaFacebookF } from "react-icons/fa6";
 
 import SectionTitle from "@/components/ui/SectionTitle";
 
@@ -23,77 +24,12 @@ export default function ContactPage() {
     <main className="min-h-full">
       {/* Page introduction */}
       <section className="bg-surface">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
           <SectionTitle
-            eyebrow="Estamos para recibirte"
+            eyebrow=""
             title="Contacto y visitas"
             description="Encontrá nuestra información de contacto, consultá los horarios de atención y organizá tu visita al Museo Tito Pomponi."
           />
-        </div>
-      </section>
-
-      {/* Contact methods */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <SectionTitle
-          eyebrow="Comunicate con nosotros"
-          title="Medios de contacto"
-          description="Podés comunicarte con el museo a través de los siguientes canales."
-          align="center"
-        />
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {/* Email */}
-          <article className="rounded-xl border border-border bg-background p-6">
-            <Mail size={30} className="mb-4 text-secondary" />
-
-            <h3 className="text-lg font-semibold text-tertiary">
-              Correo electrónico
-            </h3>
-
-            <p className="mt-3 text-sm leading-relaxed text-foreground/70">
-              Para consultas generales, información institucional y propuestas
-              de colaboración.
-            </p>
-
-            <p className="mt-4 break-all text-sm font-medium text-secondary">
-              [Correo electrónico oficial]
-            </p>
-          </article>
-
-          {/* Phone */}
-          <article className="rounded-xl border border-border bg-background p-6">
-            <Phone size={30} className="mb-4 text-secondary" />
-
-            <h3 className="text-lg font-semibold text-tertiary">Teléfono</h3>
-
-            <p className="mt-3 text-sm leading-relaxed text-foreground/70">
-              Para consultas sobre visitas, horarios y actividades.
-            </p>
-
-            <p className="mt-4 text-sm font-medium text-secondary">
-              [Número de teléfono]
-            </p>
-          </article>
-
-          {/* Social media */}
-          <article className="rounded-xl border border-border bg-background p-6">
-            <Share2 size={30} className="mb-4 text-secondary" />
-
-            <h3 className="text-lg font-semibold text-tertiary">
-              Redes sociales
-            </h3>
-
-            <p className="mt-3 text-sm leading-relaxed text-foreground/70">
-              Seguinos para conocer las novedades, publicaciones y actividades
-              del museo.
-            </p>
-
-            <div className="mt-4 space-y-2 text-sm font-medium">
-              <p className="text-secondary">Instagram: [Link a Instagram]</p>
-
-              <p className="text-secondary">Facebook: [Link a Facebook]</p>
-            </div>
-          </article>
         </div>
       </section>
 
@@ -105,42 +41,41 @@ export default function ContactPage() {
             <SectionTitle
               eyebrow="Cómo llegar"
               title="Ubicación del museo"
-              description="Te esperamos en Mariano H. Alfonzo, provincia de Buenos Aires."
+              description=""
             />
 
-            <div className="rounded-xl border border-border bg-background p-6">
-              <div className="flex items-start gap-4">
+            <div className="rounded-xl border border-border bg-background p-4">
+              <a
+                href="https://maps.app.goo.gl/GKdFFR1brarAL7Hr9"
+                target="_blank"
+                className="flex gap-4 text-secondary hover:bg-secondary/10 transition-colors p-2 rounded-lg"
+              >
                 <MapPin size={24} className="mt-1 shrink-0 text-secondary" />
 
                 <div className="space-y-2">
                   <h3 className="font-semibold text-tertiary">Dirección</h3>
 
                   <p className="text-sm leading-relaxed text-foreground/70">
-                    [Dirección completa del museo]
+                    Cornelio Saavedra, B2718
                   </p>
 
                   <p className="text-sm text-foreground/70">
                     Mariano H. Alfonzo, Pergamino, Buenos Aires, Argentina.
                   </p>
                 </div>
-              </div>
+              </a>
             </div>
 
             {/* Map placeholder */}
-            <div className="flex aspect-[16/9] items-center justify-center rounded-xl border border-border bg-background p-8 text-center">
-              <div className="space-y-3">
-                <MapPin
-                  size={38}
-                  strokeWidth={1.2}
-                  className="mx-auto text-secondary"
-                />
-
-                <h3 className="font-medium text-tertiary">Mapa de ubicación</h3>
-
-                <p className="text-sm text-foreground/60">
-                  [Incorporar mapa interactivo o enlace a Google Maps]
-                </p>
-              </div>
+            <div className="flex aspect-[16/9] items-center justify-center rounded-xl bg-background text-center">
+              <iframe
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3311.0739963684637!2d-60.84219010834659!3d-33.91349507227942!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x95b8390012abf111%3A0x7138d313dd442d53!2sMuseo%20Tito%20Pomponi!5e0!3m2!1ses-419!2sar!4v1796854179020!5m2!1ses-419!2sar"
+                title="Ubicación del Museo Tito Pomponi en Google Maps"
+                className="aspect-[4/3] w-full rounded-lg border border-border"
+                allowFullScreen
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+              ></iframe>
             </div>
           </div>
 
@@ -168,7 +103,7 @@ export default function ContactPage() {
                   </span>
 
                   <span className="text-right text-foreground/65">
-                    [Días de apertura]
+                    Sábados, domingos y feriados
                   </span>
                 </div>
 
@@ -176,7 +111,7 @@ export default function ContactPage() {
                   <span className="font-medium text-foreground">Horario</span>
 
                   <span className="text-right text-foreground/65">
-                    [Horario de apertura y cierre]
+                    17:00 a 19:00 hs
                   </span>
                 </div>
 
@@ -186,7 +121,7 @@ export default function ContactPage() {
                   </span>
 
                   <span className="text-right text-foreground/65">
-                    [Información sobre visitas guiadas]
+                    Disponibles
                   </span>
                 </div>
 
@@ -194,13 +129,13 @@ export default function ContactPage() {
                   <span className="font-medium text-foreground">Entrada</span>
 
                   <span className="text-right text-foreground/65">
-                    [Gratuita / Arancelada]
+                    Gratuita
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-background p-6">
+            {/* <div className="rounded-xl border border-border bg-background p-6">
               <div className="flex items-start gap-3">
                 <MessageCircle
                   size={22}
@@ -222,8 +157,87 @@ export default function ContactPage() {
                   </p>
                 </div>
               </div>
-            </div>
+            </div> */}
           </div>
+        </div>
+      </section>
+
+      {/* Contact methods */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <SectionTitle
+          eyebrow="Comunicate con nosotros"
+          title="Medios de contacto"
+          description=""
+          align="center"
+        />
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {/* Social media */}
+          <article className="rounded-xl border border-border bg-background p-6">
+            <Share2 size={30} className="mb-4 text-secondary" />
+
+            <h3 className="text-lg font-semibold text-tertiary">
+              Redes sociales
+            </h3>
+
+            {/* <p className="mt-3 text-sm leading-relaxed text-foreground/70">
+              Seguinos para conocer las novedades, publicaciones y actividades
+              del museo.
+            </p> */}
+
+            <div className="flex flex-col gap-3 mt-4 text-sm font-medium">
+              <a
+                href="https://www.instagram.com/museotitopomponi/"
+                target="_blank"
+                className="flex items-center gap-2 text-secondary hover:underline"
+              >
+                <FaInstagram size={22} />
+                @museotitopomponi
+              </a>
+
+              <a
+                href="#"
+                target="_blank"
+                className="flex items-center gap-2 text-secondary hover:underline"
+              >
+                <FaFacebookF size={22} />
+                Museo Tito Pomponi
+              </a>
+            </div>
+          </article>
+
+          {/* Email */}
+          <article className="rounded-xl border border-border bg-background p-6">
+            <Mail size={30} className="mb-4 text-secondary" />
+
+            <h3 className="text-lg font-semibold text-tertiary">
+              Correo electrónico
+            </h3>
+
+            {/* <p className="mt-3 text-sm leading-relaxed text-foreground/70">
+              Para consultas generales, información institucional y propuestas
+              de colaboración.
+            </p> */}
+
+            <p className="mt-4 break-all text-sm font-medium text-secondary">
+              [Correo electrónico oficial]
+            </p>
+          </article>
+
+          {/* Phone */}
+          <article className="rounded-xl border border-border bg-background p-6">
+            <Phone size={30} className="mb-4 text-secondary" />
+
+            <h3 className="text-lg font-semibold text-tertiary">Teléfono</h3>
+
+            {/* <p className="mt-3 text-sm leading-relaxed text-foreground/70">
+              Para consultas sobre visitas, horarios y actividades.
+            </p> */}
+
+            <p className="mt-4 text-sm font-medium text-secondary">
+              [Número de teléfono]
+            </p>
+          </article>
         </div>
       </section>
 

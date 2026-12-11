@@ -22,8 +22,10 @@ function ActiveNavigationLink({ item, onClick }: NavigationLinkProps) {
       href={item.href}
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
-      className={`block rounded-md px-3 py-2 text-sm font-medium transition-colors md:px-0 ${
-        isActive ? "text-secondary" : "text-foreground hover:text-secondary"
+      className={`block rounded-md px-4 py-4 text-sm font-medium transition-colors md:px-0 ${
+        isActive
+          ? "text-tertiary font-bold hover:text-secondary"
+          : "text-foreground hover:text-secondary"
       }`}
     >
       {item.label}
@@ -37,28 +39,54 @@ export default function NavLinks() {
   const closeMenu = () => setIsOpen(false);
 
   return (
-    <nav
-      className="relative flex items-center"
-      aria-label="Navegación principal"
-    >
+    <nav className="flex items-center" aria-label="Navegación principal">
       {/* Mobile menu button */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="rounded-md p-2 text-foreground transition-colors hover:bg-surface md:hidden"
+        className="flex size-10 items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface md:hidden"
         aria-label={isOpen ? "Cerrar menú" : "Abrir menú"}
         aria-expanded={isOpen}
         aria-controls="main-navigation"
       >
-        {isOpen ? <X size={24} /> : <Menu size={24} />}
+        <span className="relative flex size-6 items-center justify-center">
+          <Menu
+            size={24}
+            aria-hidden="true"
+            className={`absolute transition-all duration-300 ease-in-out ${
+              isOpen
+                ? "rotate-90 scale-75 opacity-0"
+                : "rotate-0 scale-100 opacity-100"
+            }`}
+          />
+
+          <X
+            size={24}
+            aria-hidden="true"
+            className={`absolute transition-all duration-300 ease-in-out ${
+              isOpen
+                ? "rotate-0 scale-100 opacity-100"
+                : "-rotate-90 scale-75 opacity-0"
+            }`}
+          />
+        </span>
       </button>
 
       {/* Navigation links */}
       <ul
         id="main-navigation"
-        className={`${
-          isOpen ? "flex" : "hidden"
-        } absolute right-0 top-full mt-3 w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-lg border border-border bg-background p-3 shadow-lg md:static md:mt-0 md:flex md:w-auto md:max-w-none md:flex-row md:items-center md:gap-7 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none`}
+        className={`absolute left-0 right-0 top-full z-50 w-full
+  flex flex-col gap-1 border-b border-border bg-white p-3 shadow-lg
+  transition-[opacity,transform,visibility] duration-300 ease-in-out
+  ${
+    isOpen
+      ? "visible translate-y-0 opacity-100 pointer-events-auto"
+      : "invisible -translate-y-2 opacity-0 pointer-events-none"
+  }
+  md:visible md:static md:mt-0 md:flex md:w-auto md:flex-row
+  md:items-center md:gap-7 md:rounded-none md:border-0
+  md:bg-transparent md:p-0 md:shadow-none md:translate-y-0
+  md:opacity-100 md:pointer-events-auto md:transition-none`}
       >
         {mainNavigation.map((item) => (
           <li key={item.href}>

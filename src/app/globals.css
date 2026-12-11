@@ -13,11 +13,9 @@
 }
 
 @theme inline {
-  --secondaryackground: var(--background);
+  /* Colors */
+  --color-background: var(--background);
   --color-foreground: var(--foreground);
-
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
 
   --color-primary: var(--primary);
   --color-secondary: var(--secondary);
@@ -25,6 +23,12 @@
 
   --color-surface: var(--surface);
   --color-border: var(--border);
+
+  /* Typography */
+  --font-sans: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  --font-mono: var(--font-geist-mono), Consolas, monospace;
+  --font-modula:
+    var(--font-modula), var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
 /* @media (prefers-color-scheme: dark) {
