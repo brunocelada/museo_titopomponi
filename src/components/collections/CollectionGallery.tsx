@@ -23,8 +23,8 @@ const typeLabels: Record<CollectionItemType, string> = {
   other: "Otros",
 };
 
-function normalizeText(value: string): string {
-  return value
+function normalizeText(value: string | undefined): string {
+  return (value ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("es");

@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "content:new": "node scripts/create-content.mjs",
+    "content:metadata": "node scripts/manage-metadata.mjs",
+    "content:sync": "node scripts/sync-content.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.70.0",

@@ -1,4 +1,5 @@
 import type { MediaAsset } from "./media";
+import type { PublicationStatus } from "./content";
 
 export type CollectionItemType =
   | "artwork"
@@ -11,7 +12,9 @@ export type CollectionItemType =
 
 export interface CollectionItem {
   id: string;
-  code: string;
+  slug: string;
+  code?: string;
+  publicationStatus: PublicationStatus;
   title: string;
   description: string;
   type: CollectionItemType;

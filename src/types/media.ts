@@ -17,7 +17,16 @@ export type MediaAsset =
     }
   | {
       id: string;
-      type: "audio" | "document";
+      type: "audio";
       src: string;
       caption?: string;
+      title?: string;
+    }
+  | {
+      id: string;
+      type: "document";
+      src: string;
+      caption?: string;
+      title?: string;
+      fileName?: string;
     };
