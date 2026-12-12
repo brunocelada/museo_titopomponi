@@ -1,0 +1,251 @@
+[
+  {
+    "id": "evt_73612b4c-1081-4f7b-b87f-57a617b47f46",
+    "slug": "navidad-en-el-museo",
+    "title": "Navidad en el Museo",
+    "description": "Actividades para niños para festejar la navidad en el Museo Tito Pomponi. Los niños escribieron sus deseos y regalos para esta navidad y los enviaron en un buzón gigante. Armaron un arbol de madera y rulemanes. Armaron arbolitos pequeños de madera e hilo, con la forma a partir de clavos.",
+    "publicationStatus": "published",
+    "date": "2026-12-08",
+    "endDate": "2026-12-08",
+    "location": "Museo Tito Pomponi",
+    "coverImage": {
+      "id": "med_02760365cffffc93",
+      "type": "image",
+      "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/cover/flyer.jpeg",
+      "alt": "flyer del evento",
+      "caption": "Flyer del evento"
+    },
+    "media": [
+      {
+        "id": "med_2e73a7b205371660",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_133631020.jpg",
+        "alt": "Imagen del evento",
+        "caption": "Imagen del evento"
+      },
+      {
+        "id": "med_cef283a92b9ce42b",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_133852989.jpg",
+        "alt": "Imagen del evento",
+        "caption": "Imagen del evento"
+      },
+      {
+        "id": "med_520d11dbfe78d7ff",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_134830725.jpg",
+        "alt": "Imagen del evento",
+        "caption": "Imagen del evento"
+      },
+      {
+        "id": "med_684190294783d7f4",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_140300102.jpg",
+        "alt": "Imagen del evento",
+        "caption": "Imagen del evento"
+      },
+      {
+        "id": "med_1b4ffef2af4d553b",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_140434031.jpg",
+        "alt": "Imagen del evento",
+        "caption": "Imagen del evento"
+      },
+      {
+        "id": "med_836ee4659fba797a",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_140509846.jpg",
+        "alt": "Imagen del evento",
+        "caption": "Imagen del evento"
+      },
+      {
+        "id": "med_0871bba2f4d5c66e",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_141353752.jpg",
+        "alt": "Imagen del evento",
+        "caption": "Imagen del evento"
+      },
+      {
+        "id": "med_6e33152cabfb5ff1",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_141358507.jpg",
+        "alt": "Imagen del evento",
+        "caption": "Imagen del evento"
+      },
+      {
+        "id": "med_d25bc7ac63a91e76",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_142354687.jpg",
+        "alt": "Imagen del evento",
+        "caption": "Imagen del evento"
+      },
+      {
+        "id": "med_8c1ed138b808f964",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_142402160.jpg",
+        "alt": "Imagen del evento",
+        "caption": "Imagen del evento"
+      }
+    ],
+    "status": "past"
+  },
+  {
+    "id": "evt_ffe7e726-5bc6-49c4-a1ee-32b0fea2c25a",
+    "slug": "laboratorio-de-accidentes",
+    "title": "Laboratorio de Accidentes",
+    "description": "Una experiencia científico-artística para los niños en el museo.",
+    "publicationStatus": "published",
+    "date": "2026-07-23",
+    "location": "Comedor",
+    "coverImage": {
+      "id": "med_9a07741fe5d9ef5f",
+      "type": "image",
+      "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/cover/cover.jpg",
+      "alt": "Flyer de la actividad",
+      "caption": "Flyer de la actividad"
+    },
+    "media": [
+      {
+        "id": "med_def4925514e171c1",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0038.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_8df9844b0c556b41",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0042.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_a034d673a93f9711",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0048.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_ca0e520163b8fb89",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0049.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_fe140f571122aae5",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0074.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_2733adeb0de913df",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0078.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_0068cb47e8e29005",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0086.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_2e06da70d1cd07cf",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0090.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_bb5092b09e1b873b",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0096.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_5f1bd02588d34f33",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0104.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_eb8558c46154aef3",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0114.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_d04162f31570859d",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0120.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_7779c8eeb9b64914",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0122.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_f74121cbc0e154d3",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0124.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_69a6b8826d75372a",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0128.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_7df193f867cb897d",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0130.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_af636414e46fda0b",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0136.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_888667d27a44be0f",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0141.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_6429c4073e8f4821",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0143.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      },
+      {
+        "id": "med_33117a33d1c7357d",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0145.jpg",
+        "alt": "Fotografía de la actividad",
+        "caption": "Fotografía de la actividad"
+      }
+    ],
+    "status": "past"
+  }
+]

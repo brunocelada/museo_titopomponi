@@ -11,6 +11,7 @@ export interface Event {
   title: string;
   description: string;
   coverImage?: Extract<MediaAsset, { type: "image" }>;
+  media?: MediaAsset[];
   date: string;
   endDate?: string;
   startTime?: string;

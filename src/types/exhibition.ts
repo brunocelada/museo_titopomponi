@@ -11,6 +11,7 @@ export interface Exhibition {
   title: string;
   description: string;
   coverImage?: Extract<MediaAsset, { type: "image" }>;
+  media?: MediaAsset[];
   startDate: string;
   endDate?: string;
   status: ExhibitionStatus;

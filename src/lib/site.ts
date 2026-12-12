@@ -7,5 +7,4 @@ export const siteUrl = (
     : "http://localhost:3000")
 ).replace(/\/+$/, "");
 
-export const isPreviewDeployment =
-  process.env.VERCEL_ENV === "preview";
+export const isPreviewDeployment = process.env.VERCEL_ENV === "preview";

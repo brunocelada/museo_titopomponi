@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { CalendarDays, Clock3, MapPin, Image as ImageIcon } from "lucide-react";
+import Link from "next/link";
 
 import type { Event, EventStatus } from "@/types/event";
 
@@ -49,71 +50,77 @@ export default function EventCard({ event }: EventCardProps) {
       : null;
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-shadow duration-300 hover:shadow-lg">
-      {/* Cover image */}
-      <div className="relative aspect-[16/9] overflow-hidden bg-surface">
-        {event.coverImage ? (
-          <Image
-            src={event.coverImage.src}
-            alt={event.coverImage.alt}
-            fill
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-            className="object-cover transition-transform duration-500 hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-3 text-primary">
-            <ImageIcon size={40} strokeWidth={1.2} />
-
-            <span className="text-sm">Imagen no disponible</span>
-          </div>
-        )}
-
-        {/* Event status */}
-        <span
-          className={`absolute left-3 top-3 rounded-md px-3 py-1 text-xs font-semibold backdrop-blur ${statusStyles[event.status]}`}
-        >
-          {statusLabels[event.status]}
-        </span>
-      </div>
-
-      {/* Event information */}
-      <div className="flex flex-1 flex-col gap-4 p-5">
-        <div className="space-y-2">
-          <h3 className="text-xl font-semibold text-tertiary">{event.title}</h3>
-
-          <p className="line-clamp-3 text-sm leading-relaxed text-foreground/75">
-            {event.description}
-          </p>
-        </div>
-
-        {/* Date, time and location */}
-        <div className="mt-auto space-y-3 border-t border-border pt-4">
-          <div className="flex items-start gap-2 text-sm text-foreground/65">
-            <CalendarDays
-              size={16}
-              className="mt-0.5 shrink-0 text-secondary"
+    <Link
+      href={`/events/${event.slug}`}
+      className="group block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-secondary"
+    >
+      <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-shadow duration-300 group-hover:shadow-lg">
+        {/* Cover image */}
+        <div className="relative aspect-[16/9] overflow-hidden bg-surface">
+          {event.coverImage ? (
+            <Image
+              src={event.coverImage.src}
+              alt={event.coverImage.alt}
+              fill
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-primary">
+              <ImageIcon size={40} strokeWidth={1.2} />
 
-            <span>{dateLabel}</span>
+              <span className="text-sm">Imagen no disponible</span>
+            </div>
+          )}
+
+          {/* Event status */}
+          <span
+            className={`absolute left-3 top-3 rounded-md px-3 py-1 text-xs font-semibold backdrop-blur ${statusStyles[event.status]}`}
+          >
+            {statusLabels[event.status]}
+          </span>
+        </div>
+
+        {/* Event information */}
+        <div className="flex flex-1 flex-col gap-4 p-5">
+          <div className="space-y-2">
+            <h3 className="text-xl font-semibold text-tertiary transition-colors group-hover:text-secondary">
+              {event.title}
+            </h3>
+            <p className="line-clamp-3 text-sm leading-relaxed text-foreground/75">
+              {event.description}
+            </p>
           </div>
 
-          {timeLabel && (
+          {/* Date, time and location */}
+          <div className="mt-auto space-y-3 border-t border-border pt-4">
             <div className="flex items-start gap-2 text-sm text-foreground/65">
-              <Clock3 size={16} className="mt-0.5 shrink-0 text-secondary" />
+              <CalendarDays
+                size={16}
+                className="mt-0.5 shrink-0 text-secondary"
+              />
 
-              <span>{timeLabel}</span>
+              <span>{dateLabel}</span>
             </div>
-          )}
 
-          {event.location && (
-            <div className="flex items-start gap-2 text-sm text-foreground/65">
-              <MapPin size={16} className="mt-0.5 shrink-0 text-secondary" />
+            {timeLabel && (
+              <div className="flex items-start gap-2 text-sm text-foreground/65">
+                <Clock3 size={16} className="mt-0.5 shrink-0 text-secondary" />
 
-              <span>{event.location}</span>
-            </div>
-          )}
+                <span>{timeLabel}</span>
+              </div>
+            )}
+
+            {event.location && (
+              <div className="flex items-start gap-2 text-sm text-foreground/65">
+                <MapPin size={16} className="mt-0.5 shrink-0 text-secondary" />
+
+                <span>{event.location}</span>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </Link>
   );
 }
