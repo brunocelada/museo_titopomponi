@@ -7,6 +7,7 @@ export type MediaAsset =
       src: string;
       alt: string;
       caption?: string;
+      description?: string;
     }
   | {
       id: string;
@@ -14,19 +15,20 @@ export type MediaAsset =
       src: string;
       poster?: string;
       caption?: string;
+      description?: string;
     }
   | {
       id: string;
       type: "audio";
       src: string;
       caption?: string;
-      title?: string;
+      description?: string;
     }
   | {
       id: string;
       type: "document";
       src: string;
       caption?: string;
-      title?: string;
+      description?: string;
       fileName?: string;
     };

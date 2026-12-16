@@ -29,7 +29,16 @@
  * tienen alt, nombre o propiedades distintas. El resto, se puede colocar algo
  * predeterminado y lo mismo para todos los archivos automáticamente.
  *
+ * -El alt de todos los archivos sí se completa automáticamente si no se completa.
+ * "imagen del evento", "video del evento", "imagen de la colección", etc.
+ *
+ * -La lista de archivos la toma a partir de un .txt que tiene el nombre de los archivos a copiar.
+ * No más el generar a partir de escribir manualmente la lista.
+ *
  * -Preguntar si se va a cambiar el estado de "publicationStatus" a "published".
+ *
+ * -Los nombres de las subcarpetas en content/ se generan automáticamente también, a
+ * partir de los nombres de las subcarpetas de media-library/
  */
 
 import { randomUUID } from "node:crypto";

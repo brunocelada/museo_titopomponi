@@ -78,9 +78,17 @@ const CONTENT_TYPES = [
   },
   {
     key: "collections",
-    label: "elementos de colección",
+    label: "colecciones",
     descriptorFile: "collection.json",
     generatedFile: "collections.json",
+    usesMedia: false,
+  },
+  {
+    key: "collection-items",
+    label: "elementos de colección",
+    descriptorFile: "collection-item.json",
+    generatedFile: "collection-items.json",
+    usesMedia: true,
   },
 ];
 
@@ -338,15 +346,26 @@ function validateRecord(record, errors) {
     valid = false;
   }
 
-  // Los borradores pueden tener descripción vacía; los publicados no.
-  if (typeof data.description !== "string") {
-    errors.push(`${context}: 'description' debe ser un texto.`);
-    valid = false;
-  } else if (isPublished && data.description.trim() === "") {
-    errors.push(
-      `${context}: un registro publicado necesita una descripción no vacía.`,
-    );
-    valid = false;
+  // La descripción es obligatoria para eventos, exposiciones y elementos.
+  // En Collection es opcional.
+  if (config.key === "collections") {
+    if (
+      data.description !== undefined &&
+      typeof data.description !== "string"
+    ) {
+      errors.push(`${context}: 'description' debe ser un texto.`);
+      valid = false;
+    }
+  } else {
+    if (typeof data.description !== "string") {
+      errors.push(`${context}: 'description' debe ser un texto.`);
+      valid = false;
+    } else if (isPublished && data.description.trim() === "") {
+      errors.push(
+        `${context}: un registro publicado necesita una descripción no vacía.`,
+      );
+      valid = false;
+    }
   }
 
   if (config.key === "events") {
@@ -413,13 +432,80 @@ function validateRecord(record, errors) {
   }
 
   if (config.key === "collections") {
-    if (isPublished || data.type !== undefined) {
-      if (!requireString(data.type, "type", context, errors)) valid = false;
-    }
-    if (isPublished || data.category !== undefined) {
-      if (!requireString(data.category, "category", context, errors))
+    if (!Array.isArray(data.itemIds)) {
+      errors.push(`${context}: 'itemIds' debe ser un array de IDs.`);
+      valid = false;
+    } else {
+      if (isPublished && data.itemIds.length === 0) {
+        errors.push(
+          `${context}: una colección publicada debe contener al menos un elemento.`,
+        );
         valid = false;
+      }
+
+      if (
+        data.itemIds.some(
+          (itemId) => typeof itemId !== "string" || itemId.trim() === "",
+        )
+      ) {
+        errors.push(
+          `${context}: todos los valores de 'itemIds' deben ser strings no vacíos.`,
+        );
+        valid = false;
+      }
+
+      if (new Set(data.itemIds).size !== data.itemIds.length) {
+        errors.push(`${context}: 'itemIds' no debe contener IDs repetidos.`);
+        valid = false;
+      }
     }
+
+    if (
+      data.coverItemId !== undefined &&
+      (typeof data.coverItemId !== "string" || data.coverItemId.trim() === "")
+    ) {
+      errors.push(`${context}: 'coverItemId' debe ser un ID válido.`);
+      valid = false;
+    }
+
+    if (
+      data.coverItemId !== undefined &&
+      Array.isArray(data.itemIds) &&
+      !data.itemIds.includes(data.coverItemId)
+    ) {
+      errors.push(
+        `${context}: 'coverItemId' debe corresponder a uno de los IDs de 'itemIds'.`,
+      );
+      valid = false;
+    }
+  }
+
+  if (config.key === "collection-items") {
+    const allowedTypes = [
+      "artwork",
+      "photograph",
+      "video",
+      "document",
+      "audio",
+      "object",
+      "other",
+    ];
+
+    if (isPublished || data.type !== undefined) {
+      if (!allowedTypes.includes(data.type)) {
+        errors.push(
+          `${context}: 'type' debe ser uno de los siguientes valores: ${allowedTypes.join(", ")}.`,
+        );
+        valid = false;
+      }
+    }
+
+    if (isPublished || data.category !== undefined) {
+      if (!requireString(data.category, "category", context, errors)) {
+        valid = false;
+      }
+    }
+
     if (data.date !== undefined && !isValidDateString(data.date)) {
       errors.push(
         `${context}: 'date', si se proporciona, debe tener formato YYYY-MM-DD.`,
@@ -460,6 +546,53 @@ function validateUniqueIdentifiers(records, errors) {
         );
       } else {
         slugs.set(slugKey, context);
+      }
+    }
+  }
+}
+
+/**
+ * Comprueba que las referencias de cada Collection apunten a CollectionItems
+ * existentes y publicados cuando la colección también está publicada.
+ */
+function validateCollectionReferences(records, errors) {
+  const itemsById = new Map();
+
+  for (const record of records) {
+    if (record.config.key !== "collection-items") continue;
+
+    if (typeof record.data?.id === "string") {
+      itemsById.set(record.data.id, record);
+    }
+  }
+
+  for (const record of records) {
+    if (record.config.key !== "collections") continue;
+    if (!Array.isArray(record.data?.itemIds)) continue;
+
+    const context = toPosixPath(
+      path.relative(PROJECT_ROOT, record.descriptorPath),
+    );
+
+    for (const itemId of record.data.itemIds) {
+      if (typeof itemId !== "string") continue;
+
+      const itemRecord = itemsById.get(itemId);
+
+      if (!itemRecord) {
+        errors.push(
+          `${context}: itemIds contiene '${itemId}', pero no existe un CollectionItem con ese ID.`,
+        );
+        continue;
+      }
+
+      if (
+        record.data.publicationStatus === "published" &&
+        itemRecord.data.publicationStatus !== "published"
+      ) {
+        errors.push(
+          `${context}: el elemento '${itemId}' está en borrador y no puede formar parte de una colección publicada.`,
+        );
       }
     }
   }
@@ -679,7 +812,12 @@ async function readPublishManifest(record, errors, warnings) {
       }
     }
 
-    for (const optionalTextField of ["alt", "caption", "title", "poster"]) {
+    for (const optionalTextField of [
+      "alt",
+      "caption",
+      "description",
+      "poster",
+    ]) {
       if (
         rawAsset[optionalTextField] !== undefined &&
         typeof rawAsset[optionalTextField] !== "string"
@@ -688,6 +826,11 @@ async function readPublishManifest(record, errors, warnings) {
           `${assetContext}: '${optionalTextField}' debe ser un texto.`,
         );
       }
+    }
+    if (rawAsset.title !== undefined) {
+      errors.push(
+        `${assetContext}: 'title' ya no se utiliza en los medios; usá 'caption'.`,
+      );
     }
 
     const source = await validateSourceFile(
@@ -750,7 +893,7 @@ async function readPublishManifest(record, errors, warnings) {
       role,
       alt: rawAsset.alt,
       caption: rawAsset.caption,
-      title: rawAsset.title,
+      description: rawAsset.description,
       fileName: path.posix.basename(relativeFile),
       posterRelative,
       posterUrl: posterRelative
@@ -778,6 +921,7 @@ function toMediaAsset(asset) {
     id: asset.id,
     type: asset.type,
     src: asset.url,
+    ...(asset.description ? { description: asset.description } : {}),
   };
 
   if (asset.type === "image") {
@@ -799,14 +943,12 @@ function toMediaAsset(asset) {
   if (asset.type === "audio") {
     return {
       ...common,
-      ...(asset.title ? { title: asset.title } : {}),
       ...(asset.caption ? { caption: asset.caption } : {}),
     };
   }
 
   return {
     ...common,
-    ...(asset.title ? { title: asset.title } : {}),
     fileName: asset.fileName,
     ...(asset.caption ? { caption: asset.caption } : {}),
   };
@@ -863,8 +1005,14 @@ function buildGeneratedRecord(record, assets, today) {
     };
   }
 
-  // CollectionItem no posee coverImage en su tipo actual, por lo que todos
-  // los archivos seleccionados se conservan en su propiedad `media`.
+  if (config.key === "collections") {
+    // Una colección contiene referencias a CollectionItem, pero no archivos propios.
+    return {
+      ...data,
+    };
+  }
+
+  // Los archivos multimedia pertenecen a cada CollectionItem.
   return {
     ...data,
     media: mediaAssets,
@@ -993,12 +1141,14 @@ async function prepareSyncPlan(errors, warnings) {
   }
 
   validateUniqueIdentifiers(allRecords, errors);
+  validateCollectionReferences(allRecords, errors);
 
   const today = getTodayLocalDate();
   const generated = {
     events: [],
     exhibitions: [],
     collections: [],
+    "collection-items": [],
   };
   const copyTasks = [];
 
@@ -1009,7 +1159,10 @@ async function prepareSyncPlan(errors, warnings) {
     // Los borradores se conservan en content/, pero no se generan ni publican.
     if (record.data.publicationStatus === "draft") continue;
 
-    const assets = await readPublishManifest(record, errors, warnings);
+    const assets =
+      record.config.usesMedia === false
+        ? []
+        : await readPublishManifest(record, errors, warnings);
     if (errors.length > 0) continue;
 
     const generatedRecord = buildGeneratedRecord(record, assets, today);
@@ -1025,6 +1178,11 @@ async function prepareSyncPlan(errors, warnings) {
   generated.events.sort((a, b) => b.date.localeCompare(a.date));
   generated.exhibitions.sort((a, b) => b.startDate.localeCompare(a.startDate));
   generated.collections.sort((a, b) =>
+    String(a.title).localeCompare(String(b.title), "es", {
+      sensitivity: "base",
+    }),
+  );
+  generated["collection-items"].sort((a, b) =>
     String(a.title).localeCompare(String(b.title), "es", {
       sensitivity: "base",
     }),
@@ -1051,8 +1209,9 @@ function printSummary({
   console.log(`Registros encontrados: ${recordCount}`);
   console.log(`Eventos publicados: ${generated.events.length}`);
   console.log(`Exposiciones publicadas: ${generated.exhibitions.length}`);
+  console.log(`Colecciones publicadas: ${generated.collections.length}`);
   console.log(
-    `Elementos de colección publicados: ${generated.collections.length}`,
+    `Elementos de colección publicados: ${generated["collection-items"].length}`,
   );
   console.log(`Archivos copiados: ${copyCount}`);
   console.log(`Archivos sin cambios: ${unchangedCount}`);

@@ -27,8 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const eventPages: MetadataRoute.Sitemap = events
     .filter(
       (event) =>
-        event.publicationStatus === "published" &&
-        event.slug.trim() !== "",
+        event.publicationStatus === "published" && event.slug.trim() !== "",
     )
     .map((event) => ({
       url: `${siteUrl}/events/${event.slug}`,
