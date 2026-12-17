@@ -1,42 +1,24 @@
 #!/usr/bin/env node
 
 /**
- * Administrador interactivo de manifiestos publish.json.
+ * Administrador de metadata de los manifiestos publish.json.
  *
- * Permite:
- *   1. Editar alt, caption, title, poster y role de archivos seleccionados.
- *   2. Agregar archivos nuevos de la carpeta multimedia a publish.json.
- *   3. Quitar entradas del manifiesto sin borrar archivos físicos.
+ * Responsabilidades:
+ * - Mostrar todos los archivos registrados en publish.json.
+ * - Permitir metadata personalizada para archivos seleccionados.
+ * - Aplicar caption/alt predeterminados en bloque al resto, si se solicita.
+ * - Garantizar que ninguna imagen termine con alt vacío.
  *
- * No copia, modifica, renombra ni elimina archivos multimedia. Tampoco toca
- * event.json, exhibition.json o collection.json.
- *
- * Formato compatible con scripts/sync-content.mjs:
- *   { "version": 1, "assets": [{ "file": "images/001.jpg", "type": "image", ... }] }
- *
- * Ejemplos:
- *   node scripts/manage-metadata.mjs
- *   node scripts/manage-metadata.mjs --type event
- *   node scripts/manage-metadata.mjs --type event --action edit
- *   node scripts/manage-metadata.mjs --help
+ * No agrega ni elimina assets, no copia archivos físicos y no modifica
+ * descriptores. La selección de archivos se controla mediante files.txt y
+ * publish.json es generado por create-content.mjs.
  */
 
-import {
-  lstat,
-  readFile,
-  readdir,
-  rename,
-  mkdir,
-  writeFile,
-} from "node:fs/promises";
+import { lstat, readFile, readdir, rename, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
-
-// -----------------------------------------------------------------------------
-// 1. Configuración
-// -----------------------------------------------------------------------------
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -44,20 +26,21 @@ const CONTENT_ROOT = path.join(PROJECT_ROOT, "content");
 const MEDIA_ROOT = path.join(PROJECT_ROOT, "media-library");
 
 const CONFIG = {
-  event: { plural: "events", descriptor: "event.json", label: "Evento" },
+  event: { contentKey: "events", mediaKey: "events", descriptor: "event.json", label: "Evento" },
   exhibition: {
-    plural: "exhibitions",
+    contentKey: "exhibitions",
+    mediaKey: "exhibitions",
     descriptor: "exhibition.json",
     label: "Exposición",
   },
-  collection: {
-    plural: "collections",
-    descriptor: "collection.json",
+  "collection-item": {
+    contentKey: "collection-items",
+    mediaKey: "collections",
+    descriptor: "collection-item.json",
     label: "Elemento de colección",
   },
 };
 
-const MEDIA_FOLDERS = ["cover", "images", "videos", "audio", "documents"];
 const MEDIA_EXTENSIONS = {
   image: new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"]),
   video: new Set([".mp4", ".webm", ".ogv", ".mov"]),
@@ -65,14 +48,6 @@ const MEDIA_EXTENSIONS = {
   document: new Set([".pdf", ".doc", ".docx", ".odt", ".txt", ".rtf"]),
 };
 
-const options = parseArguments(process.argv.slice(2));
-const rl = createInterface({ input, output });
-
-// -----------------------------------------------------------------------------
-// 2. Argumentos, entrada y utilidades generales
-// -----------------------------------------------------------------------------
-
-/** Convierte los argumentos --name value en un objeto. */
 function parseArguments(argv) {
   const parsed = {};
   for (let index = 0; index < argv.length; index += 1) {
@@ -90,22 +65,25 @@ function parseArguments(argv) {
   return parsed;
 }
 
+const options = parseArguments(process.argv.slice(2));
+const rl = createInterface({ input, output });
+
 function printHelp() {
   console.log(`
-Administrador de metadatos - Museo Tito Pomponi
+Administrador de metadata - Museo Tito Pomponi
 
 Uso:
   node scripts/manage-metadata.mjs
   node scripts/manage-metadata.mjs --type event
-  node scripts/manage-metadata.mjs --type event --action edit
+  node scripts/manage-metadata.mjs --type event --folder 2026/2026-02-14-carnavalfonzo
 
 Opciones:
-  --type    event | exhibition | collection
+  --type    event | exhibition | collection-item
   --folder  Ruta relativa del registro debajo de media-library/<tipo>
-  --action  edit | add | remove
   --help    Muestra esta ayuda
 
-El script modifica únicamente publish.json. Nunca modifica archivos multimedia.
+El script modifica únicamente publish.json. La lista de archivos se controla
+mediante files.txt y no se agregan ni eliminan archivos desde este administrador.
 `);
 }
 
@@ -115,12 +93,10 @@ async function ask(question, defaultValue = "") {
   return answer || defaultValue;
 }
 
-async function askRequired(question) {
-  while (true) {
-    const answer = await ask(question);
-    if (answer.trim()) return answer.trim();
-    console.log("Este campo es obligatorio.");
-  }
+async function askYesNo(question, defaultNo = true) {
+  const answer = (await ask(`${question} (${defaultNo ? "s/N" : "S/n"})`, defaultNo ? "n" : "s"))
+    .toLowerCase();
+  return ["s", "si", "sí", "y", "yes"].includes(answer);
 }
 
 function toPosixPath(value) {
@@ -138,8 +114,8 @@ function inferMediaType(filePath) {
 function isSafeRelativePath(filePath) {
   if (typeof filePath !== "string" || !filePath.trim()) return false;
   if (filePath.includes("\\") || path.posix.isAbsolute(filePath)) return false;
-  const parts = filePath.split("/");
-  return !parts.some((part) => !part || part === "." || part === "..");
+  const segments = filePath.split("/");
+  return !segments.some((segment) => !segment || segment === "." || segment === "..");
 }
 
 async function pathExists(filePath) {
@@ -152,19 +128,15 @@ async function pathExists(filePath) {
   }
 }
 
-/** Lee y valida un JSON con mensajes de error contextuales. */
 async function readJson(filePath) {
-  const text = await readFile(filePath, "utf8");
+  const raw = await readFile(filePath, "utf8");
   try {
-    return JSON.parse(text);
+    return JSON.parse(raw);
   } catch (error) {
-    throw new Error(
-      `JSON inválido en ${path.relative(PROJECT_ROOT, filePath)}: ${error.message}`,
-    );
+    throw new Error(`JSON inválido en ${path.relative(PROJECT_ROOT, filePath)}: ${error.message}`);
   }
 }
 
-/** Escribe JSON de forma atómica para reducir el riesgo de archivos parciales. */
 async function writeJsonAtomic(filePath, data) {
   await mkdir(path.dirname(filePath), { recursive: true });
   const temporaryPath = `${filePath}.tmp`;
@@ -172,31 +144,23 @@ async function writeJsonAtomic(filePath, data) {
   await rename(temporaryPath, filePath);
 }
 
-// -----------------------------------------------------------------------------
-// 3. Selección del tipo y descubrimiento de registros
-// -----------------------------------------------------------------------------
-
 async function chooseType() {
+  console.log("\n¿Qué tipo de contenido querés administrar?");
+  console.log("  1. Eventos");
+  console.log("  2. Exposiciones");
+  console.log("  3. Elementos de colección");
   while (true) {
-    console.log("\n¿Qué tipo de contenido querés administrar?");
-    console.log("  1. Eventos");
-    console.log("  2. Exposiciones");
-    console.log("  3. Colecciones");
     const answer = await ask("Seleccioná 1, 2 o 3");
-    const value = { 1: "event", 2: "exhibition", 3: "collection" }[answer];
-    if (value) return value;
+    const type = { 1: "event", 2: "exhibition", 3: "collection-item" }[answer];
+    if (type) return type;
     console.log("Opción no válida.");
   }
 }
 
-/**
- * Busca descriptores debajo de content/<tipo> y empareja cada uno con la carpeta
- * equivalente en media-library/<tipo>.
- */
 async function discoverRecords(type) {
   const config = CONFIG[type];
-  const contentTypeRoot = path.join(CONTENT_ROOT, config.plural);
-  const mediaTypeRoot = path.join(MEDIA_ROOT, config.plural);
+  const contentTypeRoot = path.join(CONTENT_ROOT, config.contentKey);
+  const mediaTypeRoot = path.join(MEDIA_ROOT, config.mediaKey);
   const records = [];
 
   async function walk(directory) {
@@ -208,20 +172,15 @@ async function discoverRecords(type) {
       throw error;
     }
 
-    entries.sort((a, b) =>
-      a.name.localeCompare(b.name, "es", { sensitivity: "base" }),
-    );
-    const descriptorEntry = entries.find(
-      (entry) => entry.isFile() && entry.name === config.descriptor,
-    );
+    entries.sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
+    const descriptor = entries.find((entry) => entry.isFile() && entry.name === config.descriptor);
 
-    if (descriptorEntry) {
+    if (descriptor) {
       const relativeDirectory = path.relative(contentTypeRoot, directory);
       const descriptorPath = path.join(directory, config.descriptor);
       const mediaDirectory = path.join(mediaTypeRoot, relativeDirectory);
-      const data = await readJson(descriptorPath);
       records.push({
-        data,
+        data: await readJson(descriptorPath),
         descriptorPath,
         relativeDirectory: toPosixPath(relativeDirectory),
         mediaDirectory,
@@ -242,24 +201,20 @@ async function discoverRecords(type) {
 async function chooseRecord(records) {
   if (options.folder) {
     const requested = options.folder.replaceAll("\\", "/");
+    if (!isSafeRelativePath(requested)) throw new Error("--folder debe ser una ruta relativa válida.");
     const record = records.find((item) => item.relativeDirectory === requested);
-    if (!record)
-      throw new Error(`No se encontró el registro con ruta '${requested}'.`);
+    if (!record) throw new Error(`No se encontró el registro con ruta '${requested}'.`);
     return record;
   }
 
   if (records.length === 0) {
-    throw new Error(
-      "No se encontraron registros. Primero creá el contenido con create-content.mjs.",
-    );
+    throw new Error("No se encontraron registros. Primero creá el contenido con create-content.mjs.");
   }
 
   console.log("\nRegistros disponibles:");
   records.forEach((record, index) => {
     const date = record.data.date ?? record.data.startDate ?? "sin fecha";
-    console.log(
-      `  ${index + 1}. ${record.data.title ?? "Sin título"} (${date})`,
-    );
+    console.log(`  ${index + 1}. ${record.data.title ?? "Sin título"} (${date})`);
     console.log(`     ${record.relativeDirectory}`);
   });
 
@@ -273,78 +228,15 @@ async function chooseRecord(records) {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 4. Lectura del manifiesto y escaneo de archivos disponibles
-// -----------------------------------------------------------------------------
-
 async function loadManifest(manifestPath) {
   if (!(await pathExists(manifestPath))) {
-    return { version: 1, assets: [] };
+    throw new Error(`No existe el manifiesto: ${path.relative(PROJECT_ROOT, manifestPath)}`);
   }
-
   const manifest = await readJson(manifestPath);
   if (!manifest || manifest.version !== 1 || !Array.isArray(manifest.assets)) {
     throw new Error("publish.json debe contener version: 1 y un array assets.");
   }
   return manifest;
-}
-
-/** Escanea las carpetas multimedia permitidas sin seguir enlaces simbólicos. */
-async function scanAvailableFiles(mediaDirectory) {
-  const files = [];
-
-  async function walk(directory) {
-    let entries;
-    try {
-      entries = await readdir(directory, { withFileTypes: true });
-    } catch (error) {
-      if (error?.code === "ENOENT") return;
-      throw error;
-    }
-
-    entries.sort((a, b) =>
-      a.name.localeCompare(b.name, "es", { sensitivity: "base" }),
-    );
-    for (const entry of entries) {
-      if (entry.name.startsWith(".")) continue;
-      const fullPath = path.join(directory, entry.name);
-      if (entry.isSymbolicLink()) continue;
-      if (entry.isDirectory()) {
-        await walk(fullPath);
-      } else if (entry.isFile()) {
-        const relativeFile = toPosixPath(
-          path.relative(mediaDirectory, fullPath),
-        );
-        const topFolder = relativeFile.split("/")[0];
-        if (!MEDIA_FOLDERS.includes(topFolder)) continue;
-        const type = inferMediaType(relativeFile);
-        if (type) files.push({ file: relativeFile, type });
-      }
-    }
-  }
-
-  for (const folder of MEDIA_FOLDERS) {
-    await walk(path.join(mediaDirectory, folder));
-  }
-
-  files.sort((a, b) =>
-    a.file.localeCompare(b.file, "es", { sensitivity: "base" }),
-  );
-  return files;
-}
-
-function printAssets(assets) {
-  if (assets.length === 0) {
-    console.log("  No hay archivos en publish.json.");
-    return;
-  }
-  assets.forEach((asset, index) => {
-    const details =
-      asset.type === "image"
-        ? `alt: ${asset.alt?.trim() ? "completo" : "PENDIENTE"}`
-        : `caption: ${asset.caption?.trim() ? "completo" : "vacío"}`;
-    console.log(`  ${index + 1}. [${asset.type}] ${asset.file} — ${details}`);
-  });
 }
 
 function parseSelection(value, total) {
@@ -358,8 +250,7 @@ function parseSelection(value, total) {
   for (const part of inputValue.split(",").map((item) => item.trim())) {
     if (/^\d+$/.test(part)) {
       const number = Number(part);
-      if (number < 1 || number > total)
-        throw new Error(`Número fuera de rango: ${number}.`);
+      if (number < 1 || number > total) throw new Error(`Número fuera de rango: ${number}.`);
       selected.add(number - 1);
       continue;
     }
@@ -367,10 +258,8 @@ function parseSelection(value, total) {
     if (!range) throw new Error(`Selección no válida: '${part}'.`);
     const start = Number(range[1]);
     const end = Number(range[2]);
-    if (start < 1 || end > total || start > end)
-      throw new Error(`Rango no válido: '${part}'.`);
-    for (let number = start; number <= end; number += 1)
-      selected.add(number - 1);
+    if (start < 1 || end > total || start > end) throw new Error(`Rango no válido: '${part}'.`);
+    for (let number = start; number <= end; number += 1) selected.add(number - 1);
   }
   return [...selected].sort((a, b) => a - b);
 }
@@ -386,209 +275,166 @@ async function askSelection(total, prompt) {
   }
 }
 
-// -----------------------------------------------------------------------------
-// 5. Edición de metadatos de los assets ya seleccionados
-// -----------------------------------------------------------------------------
+function contextLabel(type) {
+  if (type === "event") return "del evento";
+  if (type === "exhibition") return "de la exposición";
+  return "de la colección";
+}
 
-/**
- * Permite conservar el valor actual pulsando Enter o borrar un valor opcional
- * escribiendo '-'. Para alt, el campo puede quedar vacío durante un borrador,
- * pero sync-content.mjs lo exigirá antes de publicar una imagen.
- */
-async function updateTextField(asset, field, label, required = false) {
-  const current = typeof asset[field] === "string" ? asset[field] : "";
-  const answer = await ask(`${label} (Enter conserva; - borra)`, current);
+function defaultLabel(type, mediaType) {
+  const labels = {
+    image: "Imagen",
+    video: "Video",
+    audio: "Audio",
+    document: "Documento",
+  };
+  return `${labels[mediaType]} ${contextLabel(type)}`;
+}
+
+function printAssets(assets) {
+  if (assets.length === 0) {
+    console.log("  No hay archivos en publish.json.");
+    return;
+  }
+  assets.forEach((asset, index) => {
+    const alt = asset.type === "image" ? `alt: ${asset.alt?.trim() ? "completo" : "PENDIENTE"}` : null;
+    const caption = asset.caption?.trim() ? "caption: completo" : "caption: vacío";
+    const description = asset.description?.trim() ? "description: completo" : "description: vacío";
+    console.log(
+      `  ${String(index + 1).padStart(2, " ")}. [${asset.type}] ${asset.file} — ${[alt, caption, description].filter(Boolean).join(" | ")}`,
+    );
+  });
+}
+
+async function updateTextField(asset, field, label, { required = false, defaultValue = "" } = {}) {
+  const current = typeof asset[field] === "string" ? asset[field] : defaultValue;
+  const answer = await ask(`${label} (Enter conserva; - elimina)`, current);
 
   if (answer === "-") {
-    if (required) asset[field] = "";
-    else delete asset[field];
+    if (required) {
+      asset[field] = defaultValue;
+      console.log(`El campo es obligatorio; se aplicó '${defaultValue}'.`);
+    } else {
+      delete asset[field];
+    }
     return;
   }
 
-  // Los campos opcionales de tipo ruta (por ejemplo poster) deben omitirse
-  // cuando están vacíos: una cadena vacía no es una ruta válida para el sync.
-  if (!answer.trim() && !current && !required) {
-    delete asset[field];
+  if (!answer.trim()) {
+    if (required && !current.trim()) asset[field] = defaultValue;
     return;
   }
 
-  if (required && !answer.trim()) {
-    console.log(
-      "La descripción alternativa está vacía. Podrás completarla antes de publicar.",
-    );
-    asset[field] = "";
-    return;
-  }
   asset[field] = answer;
 }
 
-async function editAssets(assets) {
-  if (assets.length === 0) {
-    console.log("No hay assets para editar.");
-    return false;
+async function editOneAsset(asset, type) {
+  console.log(`\n${asset.file} (${asset.type})`);
+
+  if (asset.type === "image") {
+    await updateTextField(asset, "alt", "Texto alternativo (alt)", {
+      required: true,
+      defaultValue: defaultLabel(type, "image"),
+    });
+    await updateTextField(asset, "caption", "Título visible (caption)");
+    await updateTextField(asset, "description", "Descripción ampliada");
+    const isCover = asset.role === "cover";
+    const coverAnswer = (await ask("¿Es la portada? (s/N)", isCover ? "s" : "n")).toLowerCase();
+    if (["s", "si", "sí", "y", "yes"].includes(coverAnswer)) asset.role = "cover";
+    else delete asset.role;
+    return;
   }
 
-  console.log("\nArchivos actualmente seleccionados:");
-  printAssets(assets);
-  const selectedIndices = await askSelection(
-    assets.length,
-    "¿Qué archivos querés editar? (números, rangos o all)",
+  await updateTextField(asset, "caption", "Título visible (caption)");
+  await updateTextField(asset, "description", "Descripción ampliada");
+
+  if (asset.type === "video") {
+    await updateTextField(asset, "poster", "Ruta relativa del poster (imagen)");
+  }
+  if (asset.type === "document") {
+    await updateTextField(asset, "fileName", "Nombre de archivo mostrado", {
+      defaultValue: path.posix.basename(asset.file),
+    });
+  }
+}
+
+async function applyDefaultsToRemaining(assets, remainingIndices, type) {
+  if (remainingIndices.length === 0) return false;
+  const shouldApply = await askYesNo(
+    `¿Aplicar metadatos predeterminados a los ${remainingIndices.length} archivos restantes?`,
+    true,
   );
+  if (!shouldApply) return false;
 
-  for (const index of selectedIndices) {
-    const asset = assets[index];
-    console.log(`\n${asset.file} (${asset.type})`);
+  const remaining = remainingIndices.map((index) => assets[index]);
+  const groups = ["image", "video", "audio", "document"];
+  let changed = false;
 
-    if (asset.type === "image") {
-      await updateTextField(asset, "alt", "Texto alternativo (alt)", true);
-      await updateTextField(asset, "caption", "Leyenda");
-      const isCover = asset.role === "cover";
-      const coverAnswer = await ask(
-        `¿Es la portada? (s/N)`,
-        isCover ? "s" : "n",
-      );
-      if (["s", "si", "sí", "y", "yes"].includes(coverAnswer.toLowerCase())) {
-        asset.role = "cover";
-      } else {
-        delete asset.role;
-      }
-    } else {
-      if (asset.type === "audio" || asset.type === "document") {
-        await updateTextField(asset, "title", "Título");
-      }
-      await updateTextField(asset, "caption", "Descripción o leyenda");
-      if (asset.type === "video") {
-        await updateTextField(
-          asset,
-          "poster",
-          "Ruta relativa del poster (imagen)",
-        );
+  for (const mediaType of groups) {
+    const group = remaining.filter((asset) => asset.type === mediaType);
+    if (group.length === 0) continue;
+
+    const label = defaultLabel(type, mediaType);
+    console.log(`\nValores predeterminados para ${group.length} archivo(s) ${mediaType}:`);
+
+    const caption = await ask(`Caption para todos los ${mediaType}`, label);
+    for (const asset of group) {
+      if (caption === "-") delete asset.caption;
+      else asset.caption = caption;
+      changed = true;
+    }
+
+    if (mediaType === "image") {
+      const alt = await ask("Alt para todas las imágenes", label);
+      for (const asset of group) {
+        asset.alt = alt === "-" ? label : alt;
+        changed = true;
       }
     }
   }
 
-  const covers = assets.filter((asset) => asset.role === "cover");
-  if (covers.length > 1) {
-    throw new Error(
-      "Hay más de una portada. Dejá solamente un asset con role: 'cover'.",
-    );
-  }
-  return selectedIndices.length > 0;
+  return changed;
 }
 
-// -----------------------------------------------------------------------------
-// 6. Incorporación de archivos nuevos al manifiesto
-// -----------------------------------------------------------------------------
-
-function createAssetEntry(file) {
-  const asset = { file: file.file, type: file.type };
-  if (file.file.startsWith("cover/")) asset.role = "cover";
-  if (file.type === "image") {
-    asset.alt = "";
-    asset.caption = "";
-  } else {
-    asset.caption = "";
+function ensureImageAltDefaults(assets, type) {
+  let changed = false;
+  for (const asset of assets) {
+    if (asset.type !== "image") continue;
+    if (typeof asset.alt !== "string" || !asset.alt.trim()) {
+      asset.alt = defaultLabel(type, "image");
+      changed = true;
+    }
   }
-  if (file.type === "audio" || file.type === "document") asset.title = "";
-  return asset;
+  return changed;
 }
 
-async function addAssets(record, manifest) {
-  const available = await scanAvailableFiles(record.mediaDirectory);
-  const existing = new Set(manifest.assets.map((asset) => asset.file));
-  const newFiles = available.filter((file) => !existing.has(file.file));
-
-  if (newFiles.length === 0) {
-    console.log("No se encontraron archivos nuevos para incorporar.");
-    return false;
-  }
-
-  console.log("\nArchivos disponibles que todavía no están seleccionados:");
-  newFiles.forEach((file, index) => {
-    console.log(`  ${index + 1}. [${file.type}] ${file.file}`);
-  });
-
-  const selectedIndices = await askSelection(
-    newFiles.length,
-    "¿Qué archivos querés agregar? (números, rangos, all o Enter para ninguno)",
-  );
-
-  const additions = selectedIndices.map((index) =>
-    createAssetEntry(newFiles[index]),
-  );
-  const existingCover = manifest.assets.some((asset) => asset.role === "cover");
-  const newCovers = additions.filter((asset) => asset.role === "cover");
-  if (existingCover && newCovers.length > 0) {
-    throw new Error(
-      "Ya existe una portada. Quitá o desmarcá la portada actual antes de agregar otra.",
-    );
-  }
-  if (newCovers.length > 1) {
-    throw new Error(
-      "Seleccionaste más de un archivo dentro de cover/. Solo se admite una portada.",
-    );
-  }
-
-  manifest.assets.push(...additions);
-  console.log(
-    `Se agregaron ${additions.length} entrada(s). Completá los metadatos antes de publicar.`,
-  );
-  return additions.length > 0;
-}
-
-// -----------------------------------------------------------------------------
-// 7. Quitar entradas sin borrar archivos físicos
-// -----------------------------------------------------------------------------
-
-async function removeAssets(assets) {
+async function editAssets(assets, type) {
   if (assets.length === 0) {
-    console.log("No hay assets para quitar.");
+    console.log("No hay archivos para administrar.");
     return false;
   }
 
-  console.log("\nArchivos actualmente seleccionados:");
+  // Mostrar el índice completo antes de pedir cualquier selección.
+  console.log("\nArchivos encontrados en publish.json:");
   printAssets(assets);
+
   const selectedIndices = await askSelection(
     assets.length,
-    "¿Qué entradas querés quitar de publish.json? (números, rangos o all)",
+    "¿Qué archivos querés personalizar? (números, rangos, all o Enter para ninguno)",
   );
 
-  if (selectedIndices.length === 0) return false;
+  for (const index of selectedIndices) {
+    await editOneAsset(assets[index], type);
+  }
 
   const selectedSet = new Set(selectedIndices);
-  const removed = assets.filter((_, index) => selectedSet.has(index));
-  assets.splice(
-    0,
-    assets.length,
-    ...assets.filter((_, index) => !selectedSet.has(index)),
-  );
-  console.log(
-    `Se quitaron ${removed.length} entrada(s) del manifiesto. Los archivos físicos permanecen intactos.`,
-  );
-  return true;
-}
+  const remainingIndices = assets
+    .map((_, index) => index)
+    .filter((index) => !selectedSet.has(index));
+  const defaultsChanged = await applyDefaultsToRemaining(assets, remainingIndices, type);
+  const altChanged = ensureImageAltDefaults(assets, type);
 
-// -----------------------------------------------------------------------------
-// 8. Menú principal y guardado
-// -----------------------------------------------------------------------------
-
-async function chooseAction() {
-  if (options.action) {
-    if (["edit", "add", "remove"].includes(options.action))
-      return options.action;
-    throw new Error("--action debe ser edit, add o remove.");
-  }
-
-  while (true) {
-    console.log("\n¿Qué querés hacer?");
-    console.log("  1. Editar metadatos de archivos seleccionados");
-    console.log("  2. Agregar archivos nuevos a publish.json");
-    console.log("  3. Quitar archivos de publish.json (sin borrarlos)");
-    const answer = await ask("Seleccioná 1, 2 o 3");
-    const action = { 1: "edit", 2: "add", 3: "remove" }[answer];
-    if (action) return action;
-    console.log("Opción no válida.");
-  }
+  return selectedIndices.length > 0 || defaultsChanged || altChanged;
 }
 
 async function main() {
@@ -598,28 +444,20 @@ async function main() {
       return;
     }
 
-    let type = options.type;
-    if (!type) type = await chooseType();
+    const type = options.type || (await chooseType());
     if (!Object.hasOwn(CONFIG, type)) {
-      throw new Error("Tipo desconocido. Usá event, exhibition o collection.");
+      throw new Error("Tipo desconocido. Usá event, exhibition o collection-item.");
     }
 
     const records = await discoverRecords(type);
     const record = await chooseRecord(records);
 
     if (!(await pathExists(record.mediaDirectory))) {
-      throw new Error(
-        `No existe la carpeta multimedia: ${record.mediaDirectory}`,
-      );
+      throw new Error(`No existe la carpeta multimedia: ${record.mediaDirectory}`);
     }
 
     const manifest = await loadManifest(record.manifestPath);
-    const action = await chooseAction();
-    let changed = false;
-
-    if (action === "edit") changed = await editAssets(manifest.assets);
-    if (action === "add") changed = await addAssets(record, manifest);
-    if (action === "remove") changed = await removeAssets(manifest.assets);
+    const changed = await editAssets(manifest.assets, type);
 
     if (!changed) {
       console.log("\nNo hubo cambios. No se modificó publish.json.");
@@ -627,13 +465,9 @@ async function main() {
     }
 
     await writeJsonAtomic(record.manifestPath, manifest);
-    console.log(
-      `\nManifiesto actualizado: ${path.relative(PROJECT_ROOT, record.manifestPath)}`,
-    );
-    console.log(`Total de archivos seleccionados: ${manifest.assets.length}`);
-    console.log(
-      "Próximo paso: revisar los metadatos y ejecutar content:sync -- --dry-run.",
-    );
+    console.log(`\nManifiesto actualizado: ${path.relative(PROJECT_ROOT, record.manifestPath)}`);
+    console.log(`Total de archivos: ${manifest.assets.length}`);
+    console.log("Próximo paso: ejecutar content:sync -- --dry-run para validar la publicación.");
   } finally {
     rl.close();
   }
