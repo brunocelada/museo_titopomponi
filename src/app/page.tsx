@@ -1,6 +1,8 @@
 import Link from "next/link";
 import SectionTitle from "@/components/ui/SectionTitle";
 import type { Metadata } from "next";
+import Image from "next/image";
+import MuseumBuildingImage from "@/components/layout/MuseumBuildingImage";
 
 export const metadata: Metadata = {
   title: "Historia y patrimonio de Mariano H. Alfonzo",
@@ -74,17 +76,13 @@ export default function Home() {
 
           {/* Main image placeholder */}
           <div className="flex min-h-64 items-center justify-center rounded-lg border border-background/20 bg-primary/30 p-8 text-center lg:min-h-[420px]">
-            <div className="space-y-2">
-              <p className="text-sm font-semibold uppercase tracking-widest text-background/70">
-                Imagen principal
-              </p>
-
-              <p className="text-lg font-medium">Fotografía del museo</p>
-
-              <p className="text-sm text-background/60">
-                Espacio reservado para la imagen destacada.
-              </p>
-            </div>
+              <Image
+                src="/images/museum/building/museo.jpeg"
+                alt="Museo Tito Pomponi"
+                width={960}
+              height={1280}
+              preload
+              />
           </div>
         </div>
       </section>

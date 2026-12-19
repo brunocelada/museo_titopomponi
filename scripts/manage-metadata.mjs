@@ -14,7 +14,14 @@
  * publish.json es generado por create-content.mjs.
  */
 
-import { lstat, readFile, readdir, rename, mkdir, writeFile } from "node:fs/promises";
+import {
+  lstat,
+  readFile,
+  readdir,
+  rename,
+  mkdir,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
@@ -26,7 +33,12 @@ const CONTENT_ROOT = path.join(PROJECT_ROOT, "content");
 const MEDIA_ROOT = path.join(PROJECT_ROOT, "media-library");
 
 const CONFIG = {
-  event: { contentKey: "events", mediaKey: "events", descriptor: "event.json", label: "Evento" },
+  event: {
+    contentKey: "events",
+    mediaKey: "events",
+    descriptor: "event.json",
+    label: "Evento",
+  },
   exhibition: {
     contentKey: "exhibitions",
     mediaKey: "exhibitions",
@@ -94,8 +106,12 @@ async function ask(question, defaultValue = "") {
 }
 
 async function askYesNo(question, defaultNo = true) {
-  const answer = (await ask(`${question} (${defaultNo ? "s/N" : "S/n"})`, defaultNo ? "n" : "s"))
-    .toLowerCase();
+  const answer = (
+    await ask(
+      `${question} (${defaultNo ? "s/N" : "S/n"})`,
+      defaultNo ? "n" : "s",
+    )
+  ).toLowerCase();
   return ["s", "si", "sí", "y", "yes"].includes(answer);
 }
 
@@ -115,7 +131,9 @@ function isSafeRelativePath(filePath) {
   if (typeof filePath !== "string" || !filePath.trim()) return false;
   if (filePath.includes("\\") || path.posix.isAbsolute(filePath)) return false;
   const segments = filePath.split("/");
-  return !segments.some((segment) => !segment || segment === "." || segment === "..");
+  return !segments.some(
+    (segment) => !segment || segment === "." || segment === "..",
+  );
 }
 
 async function pathExists(filePath) {
@@ -133,7 +151,9 @@ async function readJson(filePath) {
   try {
     return JSON.parse(raw);
   } catch (error) {
-    throw new Error(`JSON inválido en ${path.relative(PROJECT_ROOT, filePath)}: ${error.message}`);
+    throw new Error(
+      `JSON inválido en ${path.relative(PROJECT_ROOT, filePath)}: ${error.message}`,
+    );
   }
 }
 
@@ -172,8 +192,12 @@ async function discoverRecords(type) {
       throw error;
     }
 
-    entries.sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
-    const descriptor = entries.find((entry) => entry.isFile() && entry.name === config.descriptor);
+    entries.sort((a, b) =>
+      a.name.localeCompare(b.name, "es", { sensitivity: "base" }),
+    );
+    const descriptor = entries.find(
+      (entry) => entry.isFile() && entry.name === config.descriptor,
+    );
 
     if (descriptor) {
       const relativeDirectory = path.relative(contentTypeRoot, directory);
@@ -201,20 +225,26 @@ async function discoverRecords(type) {
 async function chooseRecord(records) {
   if (options.folder) {
     const requested = options.folder.replaceAll("\\", "/");
-    if (!isSafeRelativePath(requested)) throw new Error("--folder debe ser una ruta relativa válida.");
+    if (!isSafeRelativePath(requested))
+      throw new Error("--folder debe ser una ruta relativa válida.");
     const record = records.find((item) => item.relativeDirectory === requested);
-    if (!record) throw new Error(`No se encontró el registro con ruta '${requested}'.`);
+    if (!record)
+      throw new Error(`No se encontró el registro con ruta '${requested}'.`);
     return record;
   }
 
   if (records.length === 0) {
-    throw new Error("No se encontraron registros. Primero creá el contenido con create-content.mjs.");
+    throw new Error(
+      "No se encontraron registros. Primero creá el contenido con create-content.mjs.",
+    );
   }
 
   console.log("\nRegistros disponibles:");
   records.forEach((record, index) => {
     const date = record.data.date ?? record.data.startDate ?? "sin fecha";
-    console.log(`  ${index + 1}. ${record.data.title ?? "Sin título"} (${date})`);
+    console.log(
+      `  ${index + 1}. ${record.data.title ?? "Sin título"} (${date})`,
+    );
     console.log(`     ${record.relativeDirectory}`);
   });
 
@@ -230,7 +260,9 @@ async function chooseRecord(records) {
 
 async function loadManifest(manifestPath) {
   if (!(await pathExists(manifestPath))) {
-    throw new Error(`No existe el manifiesto: ${path.relative(PROJECT_ROOT, manifestPath)}`);
+    throw new Error(
+      `No existe el manifiesto: ${path.relative(PROJECT_ROOT, manifestPath)}`,
+    );
   }
   const manifest = await readJson(manifestPath);
   if (!manifest || manifest.version !== 1 || !Array.isArray(manifest.assets)) {
@@ -250,7 +282,8 @@ function parseSelection(value, total) {
   for (const part of inputValue.split(",").map((item) => item.trim())) {
     if (/^\d+$/.test(part)) {
       const number = Number(part);
-      if (number < 1 || number > total) throw new Error(`Número fuera de rango: ${number}.`);
+      if (number < 1 || number > total)
+        throw new Error(`Número fuera de rango: ${number}.`);
       selected.add(number - 1);
       continue;
     }
@@ -258,8 +291,10 @@ function parseSelection(value, total) {
     if (!range) throw new Error(`Selección no válida: '${part}'.`);
     const start = Number(range[1]);
     const end = Number(range[2]);
-    if (start < 1 || end > total || start > end) throw new Error(`Rango no válido: '${part}'.`);
-    for (let number = start; number <= end; number += 1) selected.add(number - 1);
+    if (start < 1 || end > total || start > end)
+      throw new Error(`Rango no válido: '${part}'.`);
+    for (let number = start; number <= end; number += 1)
+      selected.add(number - 1);
   }
   return [...selected].sort((a, b) => a - b);
 }
@@ -297,17 +332,30 @@ function printAssets(assets) {
     return;
   }
   assets.forEach((asset, index) => {
-    const alt = asset.type === "image" ? `alt: ${asset.alt?.trim() ? "completo" : "PENDIENTE"}` : null;
-    const caption = asset.caption?.trim() ? "caption: completo" : "caption: vacío";
-    const description = asset.description?.trim() ? "description: completo" : "description: vacío";
+    const alt =
+      asset.type === "image"
+        ? `alt: ${asset.alt?.trim() ? "completo" : "PENDIENTE"}`
+        : null;
+    const caption = asset.caption?.trim()
+      ? "caption: completo"
+      : "caption: vacío";
+    const description = asset.description?.trim()
+      ? "description: completo"
+      : "description: vacío";
     console.log(
       `  ${String(index + 1).padStart(2, " ")}. [${asset.type}] ${asset.file} — ${[alt, caption, description].filter(Boolean).join(" | ")}`,
     );
   });
 }
 
-async function updateTextField(asset, field, label, { required = false, defaultValue = "" } = {}) {
-  const current = typeof asset[field] === "string" ? asset[field] : defaultValue;
+async function updateTextField(
+  asset,
+  field,
+  label,
+  { required = false, defaultValue = "" } = {},
+) {
+  const current =
+    typeof asset[field] === "string" ? asset[field] : defaultValue;
   const answer = await ask(`${label} (Enter conserva; - elimina)`, current);
 
   if (answer === "-") {
@@ -339,8 +387,11 @@ async function editOneAsset(asset, type) {
     await updateTextField(asset, "caption", "Título visible (caption)");
     await updateTextField(asset, "description", "Descripción ampliada");
     const isCover = asset.role === "cover";
-    const coverAnswer = (await ask("¿Es la portada? (s/N)", isCover ? "s" : "n")).toLowerCase();
-    if (["s", "si", "sí", "y", "yes"].includes(coverAnswer)) asset.role = "cover";
+    const coverAnswer = (
+      await ask("¿Es la portada? (s/N)", isCover ? "s" : "n")
+    ).toLowerCase();
+    if (["s", "si", "sí", "y", "yes"].includes(coverAnswer))
+      asset.role = "cover";
     else delete asset.role;
     return;
   }
@@ -375,7 +426,9 @@ async function applyDefaultsToRemaining(assets, remainingIndices, type) {
     if (group.length === 0) continue;
 
     const label = defaultLabel(type, mediaType);
-    console.log(`\nValores predeterminados para ${group.length} archivo(s) ${mediaType}:`);
+    console.log(
+      `\nValores predeterminados para ${group.length} archivo(s) ${mediaType}:`,
+    );
 
     const caption = await ask(`Caption para todos los ${mediaType}`, label);
     for (const asset of group) {
@@ -431,7 +484,11 @@ async function editAssets(assets, type) {
   const remainingIndices = assets
     .map((_, index) => index)
     .filter((index) => !selectedSet.has(index));
-  const defaultsChanged = await applyDefaultsToRemaining(assets, remainingIndices, type);
+  const defaultsChanged = await applyDefaultsToRemaining(
+    assets,
+    remainingIndices,
+    type,
+  );
   const altChanged = ensureImageAltDefaults(assets, type);
 
   return selectedIndices.length > 0 || defaultsChanged || altChanged;
@@ -446,14 +503,18 @@ async function main() {
 
     const type = options.type || (await chooseType());
     if (!Object.hasOwn(CONFIG, type)) {
-      throw new Error("Tipo desconocido. Usá event, exhibition o collection-item.");
+      throw new Error(
+        "Tipo desconocido. Usá event, exhibition o collection-item.",
+      );
     }
 
     const records = await discoverRecords(type);
     const record = await chooseRecord(records);
 
     if (!(await pathExists(record.mediaDirectory))) {
-      throw new Error(`No existe la carpeta multimedia: ${record.mediaDirectory}`);
+      throw new Error(
+        `No existe la carpeta multimedia: ${record.mediaDirectory}`,
+      );
     }
 
     const manifest = await loadManifest(record.manifestPath);
@@ -465,9 +526,13 @@ async function main() {
     }
 
     await writeJsonAtomic(record.manifestPath, manifest);
-    console.log(`\nManifiesto actualizado: ${path.relative(PROJECT_ROOT, record.manifestPath)}`);
+    console.log(
+      `\nManifiesto actualizado: ${path.relative(PROJECT_ROOT, record.manifestPath)}`,
+    );
     console.log(`Total de archivos: ${manifest.assets.length}`);
-    console.log("Próximo paso: ejecutar content:sync -- --dry-run para validar la publicación.");
+    console.log(
+      "Próximo paso: ejecutar content:sync -- --dry-run para validar la publicación.",
+    );
   } finally {
     rl.close();
   }

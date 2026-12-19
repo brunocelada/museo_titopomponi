@@ -11,7 +11,8 @@
     "format:check": "prettier --check .",
     "content:new": "node scripts/create-content.mjs",
     "content:metadata": "node scripts/manage-metadata.mjs",
-    "content:sync": "node scripts/sync-content.mjs"
+    "content:sync": "node scripts/sync-content.mjs",
+    "content:generate-files-list": "node scripts/generate-files-list.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.70.0",

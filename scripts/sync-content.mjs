@@ -106,6 +106,15 @@ const MEDIA_EXTENSIONS = {
 const ALL_ALLOWED_EXTENSIONS = new Set(
   Object.values(MEDIA_EXTENSIONS).flatMap((extensions) => [...extensions]),
 );
+const EVENT_WEEKDAYS = new Set([
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+]);
 
 const args = new Set(process.argv.slice(2));
 const isDryRun = args.has("--dry-run");
@@ -144,7 +153,10 @@ function toPosixPath(filePath) {
 /** Devuelve true si `candidate` está dentro de `parent` (o es el propio parent). */
 function isPathInside(parent, candidate) {
   const relative = path.relative(parent, candidate);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return (
+    relative === "" ||
+    (!relative.startsWith("..") && !path.isAbsolute(relative))
+  );
 }
 
 /** Comprueba si una ruta existe sin convertir la ausencia en un error. */
@@ -168,7 +180,9 @@ async function readJsonFile(filePath) {
   try {
     rawContent = await readFile(filePath, "utf8");
   } catch (error) {
-    throw new Error(`No se pudo leer ${toPosixPath(path.relative(PROJECT_ROOT, filePath))}: ${error.message}`);
+    throw new Error(
+      `No se pudo leer ${toPosixPath(path.relative(PROJECT_ROOT, filePath))}: ${error.message}`,
+    );
   }
 
   try {
@@ -197,7 +211,10 @@ async function writeJsonFile(filePath, value) {
  */
 function createStableMediaId(entityType, entityDirectory, filePath) {
   const stableKey = `${entityType}/${entityDirectory}/${filePath}`;
-  const digest = createHash("sha256").update(stableKey).digest("hex").slice(0, 16);
+  const digest = createHash("sha256")
+    .update(stableKey)
+    .digest("hex")
+    .slice(0, 16);
   return `med_${digest}`;
 }
 
@@ -272,7 +289,9 @@ async function discoverRecords(config, errors) {
 
   for (const directory of directories) {
     const descriptorPath = path.join(directory, config.descriptorFile);
-    const relativeDirectory = toPosixPath(path.relative(contentRoot, directory));
+    const relativeDirectory = toPosixPath(
+      path.relative(contentRoot, directory),
+    );
 
     try {
       const data = await readJsonFile(descriptorPath);
@@ -282,7 +301,9 @@ async function discoverRecords(config, errors) {
         descriptorPath,
         contentDirectory: directory,
         relativeDirectory,
-        mediaDirectory: mediaRoot ? path.join(mediaRoot, relativeDirectory) : null,
+        mediaDirectory: mediaRoot
+          ? path.join(mediaRoot, relativeDirectory)
+          : null,
       });
     } catch (error) {
       errors.push(error.message);
@@ -312,13 +333,18 @@ function isValidDateString(value) {
   }
 
   const parsed = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
 }
 
 /** Valida los campos comunes y los campos específicos de cada entidad. */
 function validateRecord(record, errors) {
   const { config, data } = record;
-  const context = toPosixPath(path.relative(PROJECT_ROOT, record.descriptorPath));
+  const context = toPosixPath(
+    path.relative(PROJECT_ROOT, record.descriptorPath),
+  );
   let valid = true;
   const isPublished = data?.publicationStatus === "published";
 
@@ -333,14 +359,19 @@ function validateRecord(record, errors) {
   }
 
   if (!["draft", "published"].includes(data.publicationStatus)) {
-    errors.push(`${context}: publicationStatus debe ser 'draft' o 'published'.`);
+    errors.push(
+      `${context}: publicationStatus debe ser 'draft' o 'published'.`,
+    );
     valid = false;
   }
 
   // La descripción es opcional en Collection y obligatoria al publicar
   // eventos, exposiciones y elementos individuales.
   if (config.key === "collections") {
-    if (data.description !== undefined && typeof data.description !== "string") {
+    if (
+      data.description !== undefined &&
+      typeof data.description !== "string"
+    ) {
       errors.push(`${context}: 'description' debe ser un texto.`);
       valid = false;
     }
@@ -348,16 +379,22 @@ function validateRecord(record, errors) {
     errors.push(`${context}: 'description' debe ser un texto.`);
     valid = false;
   } else if (isPublished && data.description.trim() === "") {
-    errors.push(`${context}: un registro publicado necesita una descripción no vacía.`);
+    errors.push(
+      `${context}: un registro publicado necesita una descripción no vacía.`,
+    );
     valid = false;
   }
 
   if (config.key === "events") {
     if (isPublished && !isValidDateString(data.date)) {
-      errors.push(`${context}: 'date' debe tener una fecha válida con formato YYYY-MM-DD.`);
+      errors.push(
+        `${context}: 'date' debe tener una fecha válida con formato YYYY-MM-DD.`,
+      );
       valid = false;
     } else if (data.date !== undefined && !isValidDateString(data.date)) {
-      errors.push(`${context}: 'date', si se proporciona, debe tener formato YYYY-MM-DD.`);
+      errors.push(
+        `${context}: 'date', si se proporciona, debe tener formato YYYY-MM-DD.`,
+      );
       valid = false;
     }
 
@@ -365,9 +402,97 @@ function validateRecord(record, errors) {
       errors.push(`${context}: 'endDate' debe tener formato YYYY-MM-DD.`);
       valid = false;
     }
-    if (isValidDateString(data.date) && isValidDateString(data.endDate) && data.endDate < data.date) {
+    if (
+      isValidDateString(data.date) &&
+      isValidDateString(data.endDate) &&
+      data.endDate < data.date
+    ) {
       errors.push(`${context}: endDate no puede ser anterior a date.`);
       valid = false;
+    }
+    // Validación de actividades recurrentes.
+    if (data.recurrence !== undefined) {
+      const recurrence = data.recurrence;
+
+      if (
+        !recurrence ||
+        typeof recurrence !== "object" ||
+        Array.isArray(recurrence)
+      ) {
+        errors.push(`${context}: 'recurrence' debe ser un objeto.`);
+        valid = false;
+      } else {
+        if (recurrence.frequency !== "weekly") {
+          errors.push(
+            `${context}: recurrence.frequency debe ser 'weekly'.`,
+          );
+          valid = false;
+        }
+
+        // Una actividad recurrente necesita una fecha de inicio válida.
+        if (!isValidDateString(data.date)) {
+          errors.push(
+            `${context}: un evento recurrente necesita una fecha 'date' válida.`,
+          );
+          valid = false;
+        }
+
+        if (
+          !Array.isArray(recurrence.daysOfWeek) ||
+          recurrence.daysOfWeek.length === 0
+        ) {
+          errors.push(
+            `${context}: recurrence.daysOfWeek debe contener al menos un día.`,
+          );
+          valid = false;
+        } else {
+          const invalidDays = recurrence.daysOfWeek.filter(
+            (day) => !EVENT_WEEKDAYS.has(day),
+          );
+
+          if (invalidDays.length > 0) {
+            errors.push(
+              `${context}: días no válidos en recurrence.daysOfWeek: ${invalidDays.join(", ")}.`,
+            );
+            valid = false;
+          }
+
+          if (
+            new Set(recurrence.daysOfWeek).size !==
+            recurrence.daysOfWeek.length
+          ) {
+            errors.push(
+              `${context}: recurrence.daysOfWeek no debe contener días repetidos.`,
+            );
+            valid = false;
+          }
+        }
+
+        if (recurrence.until !== undefined) {
+          if (!isValidDateString(recurrence.until)) {
+            errors.push(
+              `${context}: recurrence.until debe tener formato YYYY-MM-DD.`,
+            );
+            valid = false;
+          } else if (
+            isValidDateString(data.date) &&
+            recurrence.until < data.date
+          ) {
+            errors.push(
+              `${context}: recurrence.until no puede ser anterior a date.`,
+            );
+            valid = false;
+          }
+        }
+
+        // endDate se reserva para eventos puntuales de varios días.
+        if (data.endDate !== undefined) {
+          errors.push(
+            `${context}: no combines 'endDate' con 'recurrence'. Para finalizar una actividad semanal utilizá 'recurrence.until'.`,
+          );
+          valid = false;
+        }
+      }
     }
     if (data.status !== undefined && data.status !== "cancelled") {
       errors.push(
@@ -379,10 +504,17 @@ function validateRecord(record, errors) {
 
   if (config.key === "exhibitions") {
     if (isPublished && !isValidDateString(data.startDate)) {
-      errors.push(`${context}: 'startDate' debe tener una fecha válida con formato YYYY-MM-DD.`);
+      errors.push(
+        `${context}: 'startDate' debe tener una fecha válida con formato YYYY-MM-DD.`,
+      );
       valid = false;
-    } else if (data.startDate !== undefined && !isValidDateString(data.startDate)) {
-      errors.push(`${context}: 'startDate', si se proporciona, debe tener formato YYYY-MM-DD.`);
+    } else if (
+      data.startDate !== undefined &&
+      !isValidDateString(data.startDate)
+    ) {
+      errors.push(
+        `${context}: 'startDate', si se proporciona, debe tener formato YYYY-MM-DD.`,
+      );
       valid = false;
     }
 
@@ -406,11 +538,19 @@ function validateRecord(record, errors) {
       valid = false;
     } else {
       if (isPublished && data.itemIds.length === 0) {
-        errors.push(`${context}: una colección publicada debe contener al menos un elemento.`);
+        errors.push(
+          `${context}: una colección publicada debe contener al menos un elemento.`,
+        );
         valid = false;
       }
-      if (data.itemIds.some((itemId) => typeof itemId !== "string" || !itemId.trim())) {
-        errors.push(`${context}: todos los valores de 'itemIds' deben ser strings no vacíos.`);
+      if (
+        data.itemIds.some(
+          (itemId) => typeof itemId !== "string" || !itemId.trim(),
+        )
+      ) {
+        errors.push(
+          `${context}: todos los valores de 'itemIds' deben ser strings no vacíos.`,
+        );
         valid = false;
       }
       if (new Set(data.itemIds).size !== data.itemIds.length) {
@@ -419,31 +559,51 @@ function validateRecord(record, errors) {
       }
     }
 
-    if (data.coverItemId !== undefined &&
-      (typeof data.coverItemId !== "string" || !data.coverItemId.trim())) {
+    if (
+      data.coverItemId !== undefined &&
+      (typeof data.coverItemId !== "string" || !data.coverItemId.trim())
+    ) {
       errors.push(`${context}: 'coverItemId' debe ser un ID válido.`);
       valid = false;
     }
-    if (data.coverItemId !== undefined && Array.isArray(data.itemIds) &&
-      !data.itemIds.includes(data.coverItemId)) {
-      errors.push(`${context}: 'coverItemId' debe estar incluido en 'itemIds'.`);
+    if (
+      data.coverItemId !== undefined &&
+      Array.isArray(data.itemIds) &&
+      !data.itemIds.includes(data.coverItemId)
+    ) {
+      errors.push(
+        `${context}: 'coverItemId' debe estar incluido en 'itemIds'.`,
+      );
       valid = false;
     }
   }
 
   if (config.key === "collection-items") {
-    const allowedTypes = ["artwork", "photograph", "video", "document", "audio", "object", "other"];
+    const allowedTypes = [
+      "artwork",
+      "photograph",
+      "video",
+      "document",
+      "audio",
+      "object",
+      "other",
+    ];
     if (isPublished || data.type !== undefined) {
       if (!allowedTypes.includes(data.type)) {
-        errors.push(`${context}: 'type' debe ser uno de: ${allowedTypes.join(", ")}.`);
+        errors.push(
+          `${context}: 'type' debe ser uno de: ${allowedTypes.join(", ")}.`,
+        );
         valid = false;
       }
     }
     if (isPublished || data.category !== undefined) {
-      if (!requireString(data.category, "category", context, errors)) valid = false;
+      if (!requireString(data.category, "category", context, errors))
+        valid = false;
     }
     if (data.date !== undefined && !isValidDateString(data.date)) {
-      errors.push(`${context}: 'date', si se proporciona, debe tener formato YYYY-MM-DD.`);
+      errors.push(
+        `${context}: 'date', si se proporciona, debe tener formato YYYY-MM-DD.`,
+      );
       valid = false;
     }
   }
@@ -491,25 +651,38 @@ function validateCollectionReferences(records, errors) {
 
   for (const record of records) {
     if (record.config.key !== "collection-items") continue;
-    if (typeof record.data?.id === "string") itemsById.set(record.data.id, record);
+    if (typeof record.data?.id === "string")
+      itemsById.set(record.data.id, record);
   }
 
   for (const record of records) {
-    if (record.config.key !== "collections" || !Array.isArray(record.data?.itemIds)) continue;
-    const context = toPosixPath(path.relative(PROJECT_ROOT, record.descriptorPath));
+    if (
+      record.config.key !== "collections" ||
+      !Array.isArray(record.data?.itemIds)
+    )
+      continue;
+    const context = toPosixPath(
+      path.relative(PROJECT_ROOT, record.descriptorPath),
+    );
 
     for (const itemId of record.data.itemIds) {
       if (typeof itemId !== "string") continue;
       const itemRecord = itemsById.get(itemId);
 
       if (!itemRecord) {
-        errors.push(`${context}: no existe un CollectionItem con ID '${itemId}'.`);
+        errors.push(
+          `${context}: no existe un CollectionItem con ID '${itemId}'.`,
+        );
         continue;
       }
 
-      if (record.data.publicationStatus === "published" &&
-        itemRecord.data.publicationStatus !== "published") {
-        errors.push(`${context}: el elemento '${itemId}' está en borrador y no puede formar parte de una colección publicada.`);
+      if (
+        record.data.publicationStatus === "published" &&
+        itemRecord.data.publicationStatus !== "published"
+      ) {
+        errors.push(
+          `${context}: el elemento '${itemId}' está en borrador y no puede formar parte de una colección publicada.`,
+        );
       }
     }
   }
@@ -544,13 +717,19 @@ function validateManifestFilePath(filePath, context, errors) {
   }
 
   if (filePath.includes("\\") || path.posix.isAbsolute(filePath)) {
-    errors.push(`${context}: '${filePath}' debe ser una ruta relativa con separadores '/'.`);
+    errors.push(
+      `${context}: '${filePath}' debe ser una ruta relativa con separadores '/'.`,
+    );
     return null;
   }
 
   const segments = filePath.split("/");
-  if (segments.some((segment) => !segment || segment === "." || segment === "..")) {
-    errors.push(`${context}: la ruta '${filePath}' contiene segmentos no permitidos.`);
+  if (
+    segments.some((segment) => !segment || segment === "." || segment === "..")
+  ) {
+    errors.push(
+      `${context}: la ruta '${filePath}' contiene segmentos no permitidos.`,
+    );
     return null;
   }
 
@@ -562,11 +741,18 @@ function validateManifestFilePath(filePath, context, errors) {
  * simbólico. Los enlaces se rechazan para impedir que una ruta salga de
  * media-library/.
  */
-async function validateSourceFile(mediaDirectory, relativeFile, context, errors) {
+async function validateSourceFile(
+  mediaDirectory,
+  relativeFile,
+  context,
+  errors,
+) {
   const sourcePath = path.resolve(mediaDirectory, ...relativeFile.split("/"));
 
   if (!isPathInside(mediaDirectory, sourcePath)) {
-    errors.push(`${context}: '${relativeFile}' intenta salir de la carpeta del registro.`);
+    errors.push(
+      `${context}: '${relativeFile}' intenta salir de la carpeta del registro.`,
+    );
     return null;
   }
 
@@ -574,7 +760,9 @@ async function validateSourceFile(mediaDirectory, relativeFile, context, errors)
     const fileInfo = await lstat(sourcePath);
 
     if (fileInfo.isSymbolicLink() || !fileInfo.isFile()) {
-      errors.push(`${context}: '${relativeFile}' debe ser un archivo normal, no un enlace o directorio.`);
+      errors.push(
+        `${context}: '${relativeFile}' debe ser un archivo normal, no un enlace o directorio.`,
+      );
       return null;
     }
 
@@ -585,7 +773,9 @@ async function validateSourceFile(mediaDirectory, relativeFile, context, errors)
       return null;
     }
 
-    errors.push(`${context}: no se pudo comprobar '${relativeFile}': ${error.message}`);
+    errors.push(
+      `${context}: no se pudo comprobar '${relativeFile}': ${error.message}`,
+    );
     return null;
   }
 }
@@ -648,11 +838,17 @@ async function readPublishManifest(record, errors, warnings) {
       continue;
     }
 
-    const relativeFile = validateManifestFilePath(rawAsset.file, assetContext, errors);
+    const relativeFile = validateManifestFilePath(
+      rawAsset.file,
+      assetContext,
+      errors,
+    );
     if (!relativeFile) continue;
 
     if (seenFiles.has(relativeFile)) {
-      errors.push(`${assetContext}: el archivo '${relativeFile}' está repetido en publish.json.`);
+      errors.push(
+        `${assetContext}: el archivo '${relativeFile}' está repetido en publish.json.`,
+      );
       continue;
     }
     seenFiles.add(relativeFile);
@@ -673,9 +869,13 @@ async function readPublishManifest(record, errors, warnings) {
       continue;
     }
 
-    const role = rawAsset.role ?? (relativeFile.startsWith("cover/") ? "cover" : undefined);
+    const role =
+      rawAsset.role ??
+      (relativeFile.startsWith("cover/") ? "cover" : undefined);
     if (role !== undefined && role !== "cover") {
-      errors.push(`${assetContext}: el único role admitido por ahora es 'cover'.`);
+      errors.push(
+        `${assetContext}: el único role admitido por ahora es 'cover'.`,
+      );
       continue;
     }
 
@@ -686,7 +886,9 @@ async function readPublishManifest(record, errors, warnings) {
         continue;
       }
       if (coverCount > 1) {
-        errors.push(`${assetContext}: solo puede haber un asset con role 'cover' por registro.`);
+        errors.push(
+          `${assetContext}: solo puede haber un asset con role 'cover' por registro.`,
+        );
         continue;
       }
     }
@@ -700,18 +902,28 @@ async function readPublishManifest(record, errors, warnings) {
       }
     }
 
-    for (const optionalTextField of ["alt", "caption", "description", "poster", "fileName"]) {
+    for (const optionalTextField of [
+      "alt",
+      "caption",
+      "description",
+      "poster",
+      "fileName",
+    ]) {
       if (
         rawAsset[optionalTextField] !== undefined &&
         typeof rawAsset[optionalTextField] !== "string"
       ) {
-        errors.push(`${assetContext}: '${optionalTextField}' debe ser un texto.`);
+        errors.push(
+          `${assetContext}: '${optionalTextField}' debe ser un texto.`,
+        );
       }
     }
 
     // Compatibilidad con manifiestos anteriores: title pasa a caption.
     if (rawAsset.title !== undefined && typeof rawAsset.title !== "string") {
-      errors.push(`${assetContext}: 'title' debe ser un texto si se proporciona.`);
+      errors.push(
+        `${assetContext}: 'title' debe ser un texto si se proporciona.`,
+      );
     }
 
     const source = await validateSourceFile(
@@ -729,14 +941,20 @@ async function readPublishManifest(record, errors, warnings) {
     );
 
     if (seenDestinations.has(destinationRelative)) {
-      errors.push(`${assetContext}: destino duplicado '${destinationRelative}'.`);
+      errors.push(
+        `${assetContext}: destino duplicado '${destinationRelative}'.`,
+      );
       continue;
     }
     seenDestinations.add(destinationRelative);
 
     let posterRelative = null;
     if (rawAsset.poster !== undefined) {
-      posterRelative = validateManifestFilePath(rawAsset.poster, assetContext, errors);
+      posterRelative = validateManifestFilePath(
+        rawAsset.poster,
+        assetContext,
+        errors,
+      );
       if (posterRelative) {
         if (inferMediaType(posterRelative) !== "image") {
           errors.push(`${assetContext}: poster debe apuntar a una imagen.`);
@@ -773,7 +991,11 @@ async function readPublishManifest(record, errors, warnings) {
       posterRelative,
       posterUrl: posterRelative
         ? `/media/${encodeUrlPath(
-          path.posix.join(record.config.mediaKey, record.relativeDirectory, posterRelative),
+          path.posix.join(
+            record.config.mediaKey,
+            record.relativeDirectory,
+            posterRelative,
+          ),
         )}`
         : undefined,
     });
@@ -829,8 +1051,18 @@ function toMediaAsset(asset) {
 function calculateEventStatus(event, today) {
   if (event.status === "cancelled") return "cancelled";
 
-  // Si no hay endDate, date funciona como el último día del evento.
+  // Las actividades recurrentes permanecen vigentes hasta su fecha límite.
+  if (event.recurrence) {
+    const until = event.recurrence.until;
+
+    if (until && today > until) return "past";
+
+    return "upcoming";
+  }
+
+  // Eventos puntuales: date o endDate determinan cuándo terminan.
   const lastDay = event.endDate ?? event.date;
+
   return today > lastDay ? "past" : "upcoming";
 }
 
@@ -904,7 +1136,9 @@ async function copyAssetIfChanged(asset, destinationRoot) {
   );
 
   if (!isPathInside(destinationRoot, destinationPath)) {
-    throw new Error(`Destino fuera de public/media: ${asset.destinationRelative}`);
+    throw new Error(
+      `Destino fuera de public/media: ${asset.destinationRelative}`,
+    );
   }
 
   const destinationDirectory = path.dirname(destinationPath);
@@ -916,7 +1150,8 @@ async function copyAssetIfChanged(asset, destinationRoot) {
     const destinationInfo = await stat(destinationPath);
     const sourceInfo = await stat(asset.sourcePath);
     const sameSize = destinationInfo.size === sourceInfo.size;
-    const sameModifiedTime = Math.abs(destinationInfo.mtimeMs - sourceInfo.mtimeMs) < 1000;
+    const sameModifiedTime =
+      Math.abs(destinationInfo.mtimeMs - sourceInfo.mtimeMs) < 1000;
     shouldCopy = !(sameSize && sameModifiedTime);
   } catch (error) {
     if (!error || error.code !== "ENOENT") throw error;
@@ -956,10 +1191,14 @@ async function copyPosterIfNeeded(asset, record) {
   );
 
   if (!isPathInside(record.mediaDirectory, posterSourcePath)) {
-    throw new Error(`Poster fuera de la carpeta del registro: ${asset.posterRelative}`);
+    throw new Error(
+      `Poster fuera de la carpeta del registro: ${asset.posterRelative}`,
+    );
   }
   if (!isPathInside(PATHS.publicMedia, posterDestinationPath)) {
-    throw new Error(`Destino de poster fuera de public/media: ${posterDestinationRelative}`);
+    throw new Error(
+      `Destino de poster fuera de public/media: ${posterDestinationRelative}`,
+    );
   }
 
   await mkdir(path.dirname(posterDestinationPath), { recursive: true });
@@ -1039,10 +1278,14 @@ async function prepareSyncPlan(errors, warnings) {
   generated.events.sort((a, b) => b.date.localeCompare(a.date));
   generated.exhibitions.sort((a, b) => b.startDate.localeCompare(a.startDate));
   generated.collections.sort((a, b) =>
-    String(a.title).localeCompare(String(b.title), "es", { sensitivity: "base" }),
+    String(a.title).localeCompare(String(b.title), "es", {
+      sensitivity: "base",
+    }),
   );
   generated["collection-items"].sort((a, b) =>
-    String(a.title).localeCompare(String(b.title), "es", { sensitivity: "base" }),
+    String(a.title).localeCompare(String(b.title), "es", {
+      sensitivity: "base",
+    }),
   );
 
   return { generated, copyTasks, today, recordCount: allRecords.length };
@@ -1063,7 +1306,9 @@ async function askYesNo(question, defaultValue = false) {
   const defaultLabel = defaultValue ? "S/n" : "s/N";
 
   while (true) {
-    const answer = (await ask(`${question} (${defaultLabel})`, defaultValue ? "s" : "n"))
+    const answer = (
+      await ask(`${question} (${defaultLabel})`, defaultValue ? "s" : "n")
+    )
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
@@ -1119,7 +1364,9 @@ async function managePublicationStatuses() {
   }
 
   if (!input.isTTY || !output.isTTY) {
-    console.log("Entrada no interactiva: se omite la modificación de publicationStatus.");
+    console.log(
+      "Entrada no interactiva: se omite la modificación de publicationStatus.",
+    );
     return;
   }
 
@@ -1142,7 +1389,11 @@ async function managePublicationStatuses() {
     while (typeIndex < 0 || typeIndex >= selectableTypes.length) {
       const typeAnswer = await ask("Seleccioná el tipo (número)");
       typeIndex = Number(typeAnswer) - 1;
-      if (!Number.isInteger(typeIndex) || typeIndex < 0 || typeIndex >= selectableTypes.length) {
+      if (
+        !Number.isInteger(typeIndex) ||
+        typeIndex < 0 ||
+        typeIndex >= selectableTypes.length
+      ) {
         typeIndex = -1;
         console.log("Tipo no válido. Elegí uno de los números del listado.");
       }
@@ -1152,7 +1403,10 @@ async function managePublicationStatuses() {
     const discoveryErrors = [];
     const discoveredRecords = await discoverRecords(config, discoveryErrors);
     const records = discoveredRecords.filter(
-      (record) => record.data && typeof record.data === "object" && !Array.isArray(record.data),
+      (record) =>
+        record.data &&
+        typeof record.data === "object" &&
+        !Array.isArray(record.data),
     );
 
     if (discoveryErrors.length > 0) {
@@ -1160,19 +1414,29 @@ async function managePublicationStatuses() {
       for (const error of discoveryErrors) console.log(`  - ${error}`);
     }
     if (records.length !== discoveredRecords.length) {
-      console.log("Se omitieron descriptores cuyo contenido no es un objeto JSON.");
+      console.log(
+        "Se omitieron descriptores cuyo contenido no es un objeto JSON.",
+      );
     }
 
     if (records.length === 0) {
       console.log(`No se encontraron registros válidos de ${config.label}.`);
     } else {
-      console.log(`\n${config.label[0].toUpperCase()}${config.label.slice(1)} encontrados:`);
+      console.log(
+        `\n${config.label[0].toUpperCase()}${config.label.slice(1)} encontrados:`,
+      );
       records.forEach((record, index) => {
-        const status = ["draft", "published"].includes(record.data?.publicationStatus)
+        const status = ["draft", "published"].includes(
+          record.data?.publicationStatus,
+        )
           ? record.data.publicationStatus
           : `inválido: ${record.data?.publicationStatus ?? "sin definir"}`;
-        const relativePath = toPosixPath(path.relative(PROJECT_ROOT, record.descriptorPath));
-        console.log(`  ${index + 1}. ${record.data?.title ?? "Sin título"} [${status}]`);
+        const relativePath = toPosixPath(
+          path.relative(PROJECT_ROOT, record.descriptorPath),
+        );
+        console.log(
+          `  ${index + 1}. ${record.data?.title ?? "Sin título"} [${status}]`,
+        );
         console.log(`     ${relativePath}`);
       });
 
@@ -1194,7 +1458,9 @@ async function managePublicationStatuses() {
       } else {
         let nextStatus = "";
         while (!["draft", "published"].includes(nextStatus)) {
-          nextStatus = (await ask("Nuevo estado (draft/published)")).toLowerCase();
+          nextStatus = (
+            await ask("Nuevo estado (draft/published)")
+          ).toLowerCase();
           if (!["draft", "published"].includes(nextStatus)) {
             console.log("Estado no válido. Escribí draft o published.");
           }
@@ -1206,9 +1472,13 @@ async function managePublicationStatuses() {
         );
 
         if (recordsToUpdate.length === 0) {
-          console.log(`Los registros seleccionados ya tienen el estado '${nextStatus}'.`);
+          console.log(
+            `Los registros seleccionados ya tienen el estado '${nextStatus}'.`,
+          );
         } else {
-          console.log(`\nSe actualizarán ${recordsToUpdate.length} descriptor(es):`);
+          console.log(
+            `\nSe actualizarán ${recordsToUpdate.length} descriptor(es):`,
+          );
           for (const record of recordsToUpdate) {
             console.log(
               `  - ${toPosixPath(path.relative(PROJECT_ROOT, record.descriptorPath))}`,
@@ -1221,7 +1491,9 @@ async function managePublicationStatuses() {
               record.data.publicationStatus = nextStatus;
               await writeJsonFile(record.descriptorPath, record.data);
             }
-            console.log(`${recordsToUpdate.length} descriptor(es) actualizado(s).`);
+            console.log(
+              `${recordsToUpdate.length} descriptor(es) actualizado(s).`,
+            );
           } else {
             console.log("No se modificaron los estados seleccionados.");
           }
@@ -1229,7 +1501,9 @@ async function managePublicationStatuses() {
       }
     }
 
-    continueWithAnotherType = await askYesNo("¿Querés modificar otra categoría?");
+    continueWithAnotherType = await askYesNo(
+      "¿Querés modificar otra categoría?",
+    );
   }
 }
 
@@ -1241,10 +1515,15 @@ function mediaRelativePathFromUrl(url) {
   if (typeof url !== "string" || !url.startsWith("/media/")) return null;
 
   try {
-    const segments = url.slice("/media/".length).split("/").map(decodeURIComponent);
+    const segments = url
+      .slice("/media/".length)
+      .split("/")
+      .map(decodeURIComponent);
     if (
       segments.length === 0 ||
-      segments.some((segment) => !segment || segment === "." || segment === "..")
+      segments.some(
+        (segment) => !segment || segment === "." || segment === "..",
+      )
     ) {
       return null;
     }
@@ -1338,7 +1617,11 @@ function collectPlannedMediaReferences(plan) {
 async function compareGeneratedMedia(plan, warnings) {
   const previousReferences = await loadExistingGeneratedReferences(warnings);
   if (!previousReferences) {
-    return { missingFromPrevious: [], obsolete: [], comparisonAvailable: false };
+    return {
+      missingFromPrevious: [],
+      obsolete: [],
+      comparisonAvailable: false,
+    };
   }
 
   const plannedReferences = collectPlannedMediaReferences(plan);
@@ -1362,16 +1645,22 @@ async function compareGeneratedMedia(plan, warnings) {
 async function confirmObsoleteMediaRemoval(obsolete) {
   if (obsolete.length === 0) return false;
 
-  console.log(`\nSe detectaron ${obsolete.length} archivo(s) que ya no están referenciados en el nuevo plan:`);
+  console.log(
+    `\nSe detectaron ${obsolete.length} archivo(s) que ya no están referenciados en el nuevo plan:`,
+  );
   obsolete.forEach((file) => console.log(`  - ${file}`));
 
   if (isDryRun) {
-    console.log("Modo --dry-run: no se solicitará confirmación ni se eliminarán archivos.");
+    console.log(
+      "Modo --dry-run: no se solicitará confirmación ni se eliminarán archivos.",
+    );
     return false;
   }
 
   if (!input.isTTY || !output.isTTY) {
-    console.log("Entrada no interactiva: se conservarán las copias obsoletas de public/media/.");
+    console.log(
+      "Entrada no interactiva: se conservarán las copias obsoletas de public/media/.",
+    );
     return false;
   }
 
@@ -1400,7 +1689,8 @@ async function inspectPublicMediaTarget(relativeFile) {
     currentDirectory = path.join(currentDirectory, segment);
     try {
       const directoryInfo = await lstat(currentDirectory);
-      if (directoryInfo.isSymbolicLink() || !directoryInfo.isDirectory()) return "unsafe";
+      if (directoryInfo.isSymbolicLink() || !directoryInfo.isDirectory())
+        return "unsafe";
     } catch (error) {
       if (error?.code === "ENOENT") return "missing";
       throw error;
@@ -1430,7 +1720,9 @@ async function removeObsoletePublicMediaFiles(relativeFiles, warnings) {
     );
 
     if (!isPathInside(PATHS.publicMedia, destinationPath)) {
-      warnings.push(`No se eliminó '${relativeFile}': la ruta sale de public/media/.`);
+      warnings.push(
+        `No se eliminó '${relativeFile}': la ruta sale de public/media/.`,
+      );
       continue;
     }
 
@@ -1462,7 +1754,14 @@ async function removeObsoletePublicMediaFiles(relativeFiles, warnings) {
 // -----------------------------------------------------------------------------
 
 /** Muestra los resultados de manera resumida en la terminal. */
-function printSummary({ generated, copyCount, unchangedCount, removedCount = 0, today, recordCount }) {
+function printSummary({
+  generated,
+  copyCount,
+  unchangedCount,
+  removedCount = 0,
+  today,
+  recordCount,
+}) {
   console.log("\nResumen de sincronización");
   console.log("─────────────────────────");
   console.log(`Fecha utilizada para estados temporales: ${today}`);
@@ -1470,7 +1769,9 @@ function printSummary({ generated, copyCount, unchangedCount, removedCount = 0, 
   console.log(`Eventos publicados: ${generated.events.length}`);
   console.log(`Exposiciones publicadas: ${generated.exhibitions.length}`);
   console.log(`Colecciones publicadas: ${generated.collections.length}`);
-  console.log(`Elementos de colección publicados: ${generated["collection-items"].length}`);
+  console.log(
+    `Elementos de colección publicados: ${generated["collection-items"].length}`,
+  );
   console.log(`Archivos copiados: ${copyCount}`);
   console.log(`Archivos sin cambios: ${unchangedCount}`);
   console.log(`Copias obsoletas eliminadas: ${removedCount}`);
@@ -1492,7 +1793,9 @@ async function main() {
     const warnings = [];
 
     console.log("Museo Tito Pomponi - sincronización de contenidos");
-    console.log(isDryRun ? "Modo: simulación (--dry-run)\n" : "Modo: escritura\n");
+    console.log(
+      isDryRun ? "Modo: simulación (--dry-run)\n" : "Modo: escritura\n",
+    );
 
     // Los cambios de estado se realizan antes de construir el nuevo plan.
     await managePublicationStatuses();
@@ -1500,7 +1803,9 @@ async function main() {
     const plan = await prepareSyncPlan(errors, warnings);
 
     if (errors.length > 0) {
-      console.error("\nSe encontraron errores. No se copiaron archivos ni se actualizaron los índices:");
+      console.error(
+        "\nSe encontraron errores. No se copiaron archivos ni se actualizaron los índices:",
+      );
       for (const error of errors) console.error(`  ✖ ${error}`);
       if (warnings.length > 0) {
         console.log("\nAvisos:");
@@ -1512,7 +1817,9 @@ async function main() {
 
     // Compara el nuevo plan con los índices existentes antes de sobrescribirlos.
     const comparison = await compareGeneratedMedia(plan, warnings);
-    const userConfirmedDeletion = await confirmObsoleteMediaRemoval(comparison.obsolete);
+    const userConfirmedDeletion = await confirmObsoleteMediaRemoval(
+      comparison.obsolete,
+    );
 
     if (isDryRun) {
       if (warnings.length > 0) {
@@ -1568,7 +1875,10 @@ async function main() {
 
     let removedCount = 0;
     if (userConfirmedDeletion) {
-      const removal = await removeObsoletePublicMediaFiles(comparison.obsolete, warnings);
+      const removal = await removeObsoletePublicMediaFiles(
+        comparison.obsolete,
+        warnings,
+      );
       removedCount = removal.removedCount;
       if (removal.missingCount > 0) {
         console.log(

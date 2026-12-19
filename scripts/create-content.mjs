@@ -19,13 +19,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import {
-  lstat,
-  mkdir,
-  readFile,
-  readdir,
-  writeFile,
-} from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
@@ -94,6 +88,16 @@ const COLLECTION_ITEM_TYPES = [
   "other",
 ];
 
+const WEEKDAY_OPTIONS = [
+  { value: "monday", label: "lunes" },
+  { value: "tuesday", label: "martes" },
+  { value: "wednesday", label: "miércoles" },
+  { value: "thursday", label: "jueves" },
+  { value: "friday", label: "viernes" },
+  { value: "saturday", label: "sábado" },
+  { value: "sunday", label: "domingo" },
+];
+
 function parseArguments(argv) {
   const parsed = {};
   for (let index = 0; index < argv.length; index += 1) {
@@ -131,6 +135,10 @@ Opciones:
   --date       Fecha YYYY-MM-DD (evento o elemento)
   --start-date Fecha inicial de una exposición (YYYY-MM-DD)
   --end-date   Fecha final opcional (YYYY-MM-DD)
+  --start-time      Hora de inicio (HH:mm)
+  --end-time        Hora de finalización (HH:mm)
+  --days            Días de recurrencia, ej. "2,4"
+  --recurrence-until Fecha límite de una actividad recurrente (YYYY-MM-DD)
   --code       Código institucional o de inventario
   --category   Categoría de un elemento de colección
   --item-type  Tipo de elemento: ${COLLECTION_ITEM_TYPES.join(", ")}
@@ -156,15 +164,21 @@ async function askRequired(question, defaultValue = "") {
 }
 
 async function askYesNo(question, defaultNo = true) {
-  const answer = (await ask(`${question} (${defaultNo ? "s/N" : "S/n"})`, defaultNo ? "n" : "s"))
-    .toLowerCase();
+  const answer = (
+    await ask(
+      `${question} (${defaultNo ? "s/N" : "S/n"})`,
+      defaultNo ? "n" : "s",
+    )
+  ).toLowerCase();
   return ["s", "si", "sí", "y", "yes"].includes(answer);
 }
 
 function isValidDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
 }
 
 async function askDate(question, defaultValue = "", optional = false) {
@@ -173,6 +187,75 @@ async function askDate(question, defaultValue = "", optional = false) {
     if (optional && !answer) return undefined;
     if (isValidDate(answer)) return answer;
     console.log("Usá una fecha real con formato YYYY-MM-DD.");
+  }
+}
+
+/** Permite seleccionar uno o varios días de la semana. */
+async function askWeekdaySelection(defaultValue = "") {
+  console.log("\nDías disponibles:");
+
+  WEEKDAY_OPTIONS.forEach((day, index) => {
+    console.log(`  ${index + 1}. ${day.label}`);
+  });
+
+  let currentDefault = defaultValue;
+
+  while (true) {
+    const answer = await ask(
+      "Seleccioná los días (ej. 2,4 para martes y jueves)",
+      currentDefault,
+    );
+
+    const parts = answer.split(",").map((part) => part.trim());
+
+    if (
+      parts.length === 0 ||
+      parts.some((part) => !/^\d+$/.test(part))
+    ) {
+      console.log("Ingresá números separados por comas.");
+      currentDefault = "";
+      continue;
+    }
+
+    const numbers = parts.map(Number);
+
+    if (
+      numbers.some(
+        (number) => number < 1 || number > WEEKDAY_OPTIONS.length,
+      )
+    ) {
+      console.log("Hay números fuera del rango permitido.");
+      currentDefault = "";
+      continue;
+    }
+
+    if (new Set(numbers).size !== numbers.length) {
+      console.log("No repitas días de la semana.");
+      currentDefault = "";
+      continue;
+    }
+
+    return numbers
+      .sort((a, b) => a - b)
+      .map((number) => WEEKDAY_OPTIONS[number - 1].value);
+  }
+}
+
+/** Solicita un horario opcional con formato HH:mm. */
+async function askOptionalTime(question, defaultValue = "") {
+  let currentDefault = defaultValue;
+
+  while (true) {
+    const answer = await ask(question, currentDefault);
+
+    if (!answer) return undefined;
+
+    if (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(answer)) {
+      return answer;
+    }
+
+    console.log("Usá el formato de 24 horas HH:mm, por ejemplo 16:30.");
+    currentDefault = "";
   }
 }
 
@@ -198,7 +281,9 @@ function validateRelativeDirectory(value) {
     throw new Error("La ruta debe ser relativa.");
   }
   const segments = normalized.split("/");
-  if (segments.some((segment) => !segment || segment === "." || segment === "..")) {
+  if (
+    segments.some((segment) => !segment || segment === "." || segment === "..")
+  ) {
     throw new Error("La ruta contiene segmentos no permitidos.");
   }
   return segments.join(path.sep);
@@ -227,11 +312,14 @@ async function ensureRegularFile(filePath, context) {
   try {
     info = await lstat(filePath);
   } catch (error) {
-    if (error?.code === "ENOENT") throw new Error(`${context}: no se encontró '${filePath}'.`);
+    if (error?.code === "ENOENT")
+      throw new Error(`${context}: no se encontró '${filePath}'.`);
     throw error;
   }
   if (info.isSymbolicLink() || !info.isFile()) {
-    throw new Error(`${context}: '${filePath}' debe ser un archivo normal, no un enlace o directorio.`);
+    throw new Error(
+      `${context}: '${filePath}' debe ser un archivo normal, no un enlace o directorio.`,
+    );
   }
 }
 
@@ -246,7 +334,9 @@ async function findSourceFolders(type) {
   const matches = [];
   async function walk(directory) {
     const entries = await readdir(directory, { withFileTypes: true });
-    const listFile = entries.find((entry) => entry.isFile() && entry.name === FILE_LIST_NAME);
+    const listFile = entries.find(
+      (entry) => entry.isFile() && entry.name === FILE_LIST_NAME,
+    );
     if (listFile) {
       matches.push(directory);
       return;
@@ -259,7 +349,9 @@ async function findSourceFolders(type) {
   }
 
   await walk(mediaRoot);
-  return matches.sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+  return matches.sort((a, b) =>
+    a.localeCompare(b, "es", { sensitivity: "base" }),
+  );
 }
 
 async function chooseSourceFolder(type) {
@@ -274,7 +366,10 @@ async function chooseSourceFolder(type) {
     if (relativeCheck.startsWith("..") || path.isAbsolute(relativeCheck)) {
       throw new Error("La carpeta indicada queda fuera de media-library.");
     }
-    await ensureRegularFile(path.join(selected, FILE_LIST_NAME), "Lista de archivos");
+    await ensureRegularFile(
+      path.join(selected, FILE_LIST_NAME),
+      "Lista de archivos",
+    );
     candidates = [selected];
   } else {
     candidates = await findSourceFolders(type);
@@ -283,7 +378,11 @@ async function chooseSourceFolder(type) {
   const available = [];
   for (const directory of candidates) {
     const relativeDirectory = toPosixPath(path.relative(mediaRoot, directory));
-    const contentDirectory = path.join(ROOTS.content, config.contentKey, relativeDirectory);
+    const contentDirectory = path.join(
+      ROOTS.content,
+      config.contentKey,
+      relativeDirectory,
+    );
     const descriptorPath = path.join(contentDirectory, config.descriptor);
     if (await pathExists(descriptorPath)) continue;
     available.push({ directory, relativeDirectory });
@@ -332,9 +431,13 @@ async function readFileList(mediaDirectory, contentType) {
     if (
       relativeFile.startsWith("/") ||
       /^[a-zA-Z]:/.test(relativeFile) ||
-      segments.some((segment) => !segment || segment === "." || segment === "..")
+      segments.some(
+        (segment) => !segment || segment === "." || segment === "..",
+      )
     ) {
-      throw new Error(`${FILE_LIST_NAME}, línea ${index + 1}: ruta no válida '${originalLine}'.`);
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: ruta no válida '${originalLine}'.`,
+      );
     }
 
     const topFolder = segments[0];
@@ -345,26 +448,38 @@ async function readFileList(mediaDirectory, contentType) {
     }
 
     if (seen.has(relativeFile)) {
-      throw new Error(`${FILE_LIST_NAME}, línea ${index + 1}: '${relativeFile}' está repetido.`);
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: '${relativeFile}' está repetido.`,
+      );
     }
     seen.add(relativeFile);
 
     const type = inferMediaType(relativeFile);
     if (!type) {
-      throw new Error(`${FILE_LIST_NAME}, línea ${index + 1}: extensión no admitida en '${relativeFile}'.`);
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: extensión no admitida en '${relativeFile}'.`,
+      );
     }
     if (topFolder === "cover" && type !== "image") {
-      throw new Error(`${FILE_LIST_NAME}, línea ${index + 1}: cover/ solo puede contener imágenes.`);
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: cover/ solo puede contener imágenes.`,
+      );
     }
 
     const fullPath = path.resolve(mediaDirectory, ...segments);
     const relativeCheck = path.relative(mediaDirectory, fullPath);
     if (relativeCheck.startsWith("..") || path.isAbsolute(relativeCheck)) {
-      throw new Error(`${FILE_LIST_NAME}, línea ${index + 1}: la ruta sale de la carpeta del registro.`);
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: la ruta sale de la carpeta del registro.`,
+      );
     }
     await ensureRegularFile(fullPath, `${FILE_LIST_NAME}, línea ${index + 1}`);
 
-    files.push({ file: relativeFile, type, role: topFolder === "cover" ? "cover" : undefined });
+    files.push({
+      file: relativeFile,
+      type,
+      role: topFolder === "cover" ? "cover" : undefined,
+    });
   }
 
   if (files.length === 0) {
@@ -373,7 +488,9 @@ async function readFileList(mediaDirectory, contentType) {
 
   const coverCount = files.filter((file) => file.role === "cover").length;
   if (coverCount > 1) {
-    throw new Error(`${FILE_LIST_NAME}: solo se admite una imagen dentro de cover/.`);
+    throw new Error(
+      `${FILE_LIST_NAME}: solo se admite una imagen dentro de cover/.`,
+    );
   }
 
   return files;
@@ -393,7 +510,10 @@ function createManifestAsset(file, type) {
   const asset = { file: file.file, type: file.type };
   if (file.role) asset.role = file.role;
   if (file.type === "image") {
-    asset.alt = file.role === "cover" ? `Portada ${defaultAlt(type).replace(/^Imagen /, "")}` : defaultAlt(type);
+    asset.alt =
+      file.role === "cover"
+        ? `Portada ${defaultAlt(type).replace(/^Imagen /, "")}`
+        : defaultAlt(type);
   }
   if (file.type === "document") {
     asset.fileName = path.posix.basename(file.file);
@@ -431,15 +551,85 @@ async function collectRecordData(type, relativeDirectory = "") {
   };
 
   if (type === "event") {
-    const folderDate = folderName.match(/^(\d{4}-\d{2}-\d{2})-/)?.[1] ?? "";
-    const dateDefault = options.date || (isValidDate(folderDate) ? folderDate : "");
-    const date = await askDate("Fecha del evento (YYYY-MM-DD)", dateDefault);
-    const endDate = options["end-date"]
-      ? await askDate("Fecha de finalización", options["end-date"])
-      : await askDate("Fecha de finalización (opcional, Enter para omitir)", "", true);
-    const location = await ask("Ubicación", "Museo Tito Pomponi");
+    const folderDate =
+      folderName.match(/^(\d{4}-\d{2}-\d{2})-/)?.[1] ?? "";
+
+    const dateDefault =
+      options.date || (isValidDate(folderDate) ? folderDate : "");
+
+    const isRecurring = await askYesNo(
+      "¿Es una actividad recurrente semanal?",
+      true,
+    );
+
+    if (isRecurring && options["end-date"]) {
+      throw new Error(
+        "Para una actividad recurrente utilizá --recurrence-until en lugar de --end-date.",
+      );
+    }
+
+    const date = await askDate(
+      isRecurring
+        ? "Fecha de inicio de la actividad (YYYY-MM-DD)"
+        : "Fecha del evento (YYYY-MM-DD)",
+      dateDefault,
+    );
+
     data.date = date;
-    if (endDate) data.endDate = endDate;
+
+    if (isRecurring) {
+      const daysOfWeek = await askWeekdaySelection(options.days || "");
+
+      let untilDefault = options["recurrence-until"] || "";
+      let until;
+
+      while (true) {
+        until = await askDate(
+          "Fecha de finalización de la actividad (opcional, Enter para omitir)",
+          untilDefault,
+          true,
+        );
+
+        if (!until || until >= date) break;
+
+        console.log(
+          "La fecha de finalización no puede ser anterior a la fecha de inicio.",
+        );
+
+        untilDefault = "";
+      }
+
+      data.recurrence = {
+        frequency: "weekly",
+        daysOfWeek,
+        ...(until ? { until } : {}),
+      };
+    } else {
+      const endDate = options["end-date"]
+        ? await askDate("Fecha de finalización", options["end-date"])
+        : await askDate(
+          "Fecha de finalización (opcional, Enter para omitir)",
+          "",
+          true,
+        );
+
+      if (endDate) data.endDate = endDate;
+    }
+
+    const startTime = await askOptionalTime(
+      "Hora de inicio (opcional, HH:mm)",
+      options["start-time"] || "",
+    );
+
+    const endTime = await askOptionalTime(
+      "Hora de finalización (opcional, HH:mm)",
+      options["end-time"] || "",
+    );
+
+    const location = await ask("Ubicación", "Museo Tito Pomponi");
+
+    if (startTime) data.startTime = startTime;
+    if (endTime) data.endTime = endTime;
     if (location) data.location = location;
     if (options.code) data.code = options.code;
   }
@@ -450,7 +640,11 @@ async function collectRecordData(type, relativeDirectory = "") {
       : await askDate("Fecha de inicio (YYYY-MM-DD)");
     const endDate = options["end-date"]
       ? await askDate("Fecha de finalización", options["end-date"])
-      : await askDate("Fecha de finalización (opcional, Enter para omitir)", "", true);
+      : await askDate(
+        "Fecha de finalización (opcional, Enter para omitir)",
+        "",
+        true,
+      );
     const location = await ask("Ubicación", "Museo Tito Pomponi");
     data.startDate = startDate;
     if (endDate) data.endDate = endDate;
@@ -500,7 +694,12 @@ async function chooseContentType() {
   console.log("  4. Colección");
   while (true) {
     const answer = await ask("Seleccioná 1, 2, 3 o 4");
-    const type = { 1: "event", 2: "exhibition", 3: "collection-item", 4: "collection" }[answer];
+    const type = {
+      1: "event",
+      2: "exhibition",
+      3: "collection-item",
+      4: "collection",
+    }[answer];
     if (type) return type;
     console.log("Opción no válida.");
   }
@@ -513,9 +712,14 @@ function launchMetadataManager(type, relativeDirectory) {
     cwd: PROJECT_ROOT,
     stdio: "inherit",
   });
-  if (result.error) throw new Error(`No se pudo ejecutar manage-metadata.mjs: ${result.error.message}`);
+  if (result.error)
+    throw new Error(
+      `No se pudo ejecutar manage-metadata.mjs: ${result.error.message}`,
+    );
   if (result.status !== 0) {
-    console.log(`manage-metadata.mjs finalizó con código ${result.status ?? "desconocido"}.`);
+    console.log(
+      `manage-metadata.mjs finalizó con código ${result.status ?? "desconocido"}.`,
+    );
   }
 }
 
@@ -544,14 +748,19 @@ async function findCollectionFolders() {
   }
 
   return folders.sort((a, b) =>
-    a.relativeDirectory.localeCompare(b.relativeDirectory, "es", { sensitivity: "base" }),
+    a.relativeDirectory.localeCompare(b.relativeDirectory, "es", {
+      sensitivity: "base",
+    }),
   );
 }
 
 async function directoryContainsFileList(rootDirectory) {
   async function walk(directory) {
     const entries = await readdir(directory, { withFileTypes: true });
-    if (entries.some((entry) => entry.isFile() && entry.name === FILE_LIST_NAME)) return true;
+    if (
+      entries.some((entry) => entry.isFile() && entry.name === FILE_LIST_NAME)
+    )
+      return true;
     for (const entry of entries) {
       if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
       if (entry.isSymbolicLink()) continue;
@@ -570,23 +779,36 @@ async function chooseCollectionFolder() {
     const directory = path.resolve(mediaRoot, relativeDirectory);
     const relativeCheck = path.relative(mediaRoot, directory);
     if (relativeCheck.startsWith("..") || path.isAbsolute(relativeCheck)) {
-      throw new Error("La carpeta indicada queda fuera de media-library/collections.");
+      throw new Error(
+        "La carpeta indicada queda fuera de media-library/collections.",
+      );
     }
-    if (!(await pathExists(directory)) || !(await directoryContainsFileList(directory))) {
-      throw new Error(`No se encontraron archivos files.txt dentro de media-library/collections/${relativeDirectory}.`);
+    if (
+      !(await pathExists(directory)) ||
+      !(await directoryContainsFileList(directory))
+    ) {
+      throw new Error(
+        `No se encontraron archivos files.txt dentro de media-library/collections/${relativeDirectory}.`,
+      );
     }
-    folders = [{ directory, relativeDirectory: toPosixPath(relativeDirectory) }];
+    folders = [
+      { directory, relativeDirectory: toPosixPath(relativeDirectory) },
+    ];
   } else {
     folders = await findCollectionFolders();
   }
 
   if (folders.length === 0) {
-    throw new Error("No se encontraron carpetas de colección pendientes en media-library/collections.");
+    throw new Error(
+      "No se encontraron carpetas de colección pendientes en media-library/collections.",
+    );
   }
   if (options.folder) return folders[0];
 
   console.log("\nCarpetas de colecciones disponibles:");
-  folders.forEach((folder, index) => console.log(`  ${index + 1}. ${folder.relativeDirectory}`));
+  folders.forEach((folder, index) =>
+    console.log(`  ${index + 1}. ${folder.relativeDirectory}`),
+  );
   if (folders.length === 1) return folders[0];
 
   while (true) {
@@ -600,7 +822,11 @@ async function chooseCollectionFolder() {
 }
 
 async function findCollectionItems(relativeDirectory) {
-  const itemRoot = path.join(ROOTS.content, "collection-items", relativeDirectory);
+  const itemRoot = path.join(
+    ROOTS.content,
+    "collection-items",
+    relativeDirectory,
+  );
   if (!(await pathExists(itemRoot))) return [];
   const items = [];
 
@@ -613,7 +839,11 @@ async function findCollectionItems(relativeDirectory) {
       const descriptorPath = path.join(directory, descriptor.name);
       const data = JSON.parse(await readFile(descriptorPath, "utf8"));
       if (typeof data.id === "string" && data.id.trim()) {
-        items.push({ id: data.id, title: data.title ?? data.id, publicationStatus: data.publicationStatus });
+        items.push({
+          id: data.id,
+          title: data.title ?? data.id,
+          publicationStatus: data.publicationStatus,
+        });
       }
     }
     for (const entry of entries) {
@@ -623,7 +853,9 @@ async function findCollectionItems(relativeDirectory) {
   }
 
   await walk(itemRoot);
-  return items.sort((a, b) => a.title.localeCompare(b.title, "es", { sensitivity: "base" }));
+  return items.sort((a, b) =>
+    a.title.localeCompare(b.title, "es", { sensitivity: "base" }),
+  );
 }
 
 async function createCollectionRecord(type) {
@@ -644,40 +876,65 @@ async function createCollectionRecord(type) {
     console.log(`  ${index + 1}. ${item.title} [${item.id}]`);
   });
 
-  const coverAnswer = await ask("Número del elemento que se usará como portada (Enter para omitir)", "");
+  const coverAnswer = await ask(
+    "Número del elemento que se usará como portada (Enter para omitir)",
+    "",
+  );
   if (coverAnswer) {
     const coverIndex = Number(coverAnswer);
-    if (!Number.isInteger(coverIndex) || coverIndex < 1 || coverIndex > items.length) {
-      throw new Error("El número de portada no corresponde a un elemento de la lista.");
+    if (
+      !Number.isInteger(coverIndex) ||
+      coverIndex < 1 ||
+      coverIndex > items.length
+    ) {
+      throw new Error(
+        "El número de portada no corresponde a un elemento de la lista.",
+      );
     }
     data.coverItemId = items[coverIndex - 1].id;
   }
 
-  const contentDirectory = path.join(ROOTS.content, config.contentKey, source.relativeDirectory);
+  const contentDirectory = path.join(
+    ROOTS.content,
+    config.contentKey,
+    source.relativeDirectory,
+  );
   const descriptorPath = path.join(contentDirectory, config.descriptor);
   if (await pathExists(descriptorPath)) {
-    throw new Error(`Ya existe ${path.relative(PROJECT_ROOT, descriptorPath)}. No se sobrescribió.`);
+    throw new Error(
+      `Ya existe ${path.relative(PROJECT_ROOT, descriptorPath)}. No se sobrescribió.`,
+    );
   }
 
   await createJsonFile(descriptorPath, data);
   console.log("\nColección creada correctamente.");
   console.log(`Descriptor: ${path.relative(PROJECT_ROOT, descriptorPath)}`);
   console.log(`Elementos asociados: ${items.length}`);
-  console.log("Los archivos multimedia siguen perteneciendo a cada CollectionItem.");
+  console.log(
+    "Los archivos multimedia siguen perteneciendo a cada CollectionItem.",
+  );
 }
 async function createMediaRecord(type) {
   const config = CONTENT_CONFIG[type];
   const source = await chooseSourceFolder(type);
   const data = await collectRecordData(type, source.relativeDirectory);
-  const contentDirectory = path.join(ROOTS.content, config.contentKey, source.relativeDirectory);
+  const contentDirectory = path.join(
+    ROOTS.content,
+    config.contentKey,
+    source.relativeDirectory,
+  );
   const descriptorPath = path.join(contentDirectory, config.descriptor);
   const manifestPath = path.join(source.directory, "publish.json");
 
   if (await pathExists(descriptorPath)) {
-    throw new Error(`Ya existe ${path.relative(PROJECT_ROOT, descriptorPath)}. No se sobrescribió.`);
+    throw new Error(
+      `Ya existe ${path.relative(PROJECT_ROOT, descriptorPath)}. No se sobrescribió.`,
+    );
   }
   if (await pathExists(manifestPath)) {
-    throw new Error(`Ya existe ${path.relative(PROJECT_ROOT, manifestPath)}. No se sobrescribió.`);
+    throw new Error(
+      `Ya existe ${path.relative(PROJECT_ROOT, manifestPath)}. No se sobrescribió.`,
+    );
   }
 
   const files = await readFileList(source.directory, type);
@@ -696,14 +953,23 @@ async function createMediaRecord(type) {
   console.log("\nContenido creado correctamente.");
   console.log(`Descriptor: ${path.relative(PROJECT_ROOT, descriptorPath)}`);
   console.log(`Manifiesto: ${path.relative(PROJECT_ROOT, manifestPath)}`);
-  console.log(`Carpeta multimedia: ${path.relative(PROJECT_ROOT, source.directory)}`);
+  console.log(
+    `Carpeta multimedia: ${path.relative(PROJECT_ROOT, source.directory)}`,
+  );
   console.log(`Archivos incluidos desde files.txt: ${assets.length}`);
-  console.log("alt de imágenes: verificado y completado con valores predeterminados cuando faltaba.");
+  console.log(
+    "alt de imágenes: verificado y completado con valores predeterminados cuando faltaba.",
+  );
   console.log("Estado inicial: draft.");
 
-  const runMetadata = await askYesNo("¿Querés completar ahora los metadatos personalizados?", true);
+  const runMetadata = await askYesNo(
+    "¿Querés completar ahora los metadatos personalizados?",
+    true,
+  );
   if (!runMetadata) {
-    console.log("\nCreación finalizada. La metadata puede completarse más adelante con content:metadata.");
+    console.log(
+      "\nCreación finalizada. La metadata puede completarse más adelante con content:metadata.",
+    );
     return;
   }
 
@@ -722,10 +988,14 @@ async function main() {
 
     const type = options.type || (await chooseContentType());
     if (!Object.hasOwn(CONTENT_CONFIG, type)) {
-      throw new Error("Tipo desconocido. Usá event, exhibition, collection-item o collection.");
+      throw new Error(
+        "Tipo desconocido. Usá event, exhibition, collection-item o collection.",
+      );
     }
 
-    console.log(`\nMuseo Tito Pomponi — creación de ${CONTENT_CONFIG[type].label.toLowerCase()}`);
+    console.log(
+      `\nMuseo Tito Pomponi — creación de ${CONTENT_CONFIG[type].label.toLowerCase()}`,
+    );
 
     if (type === "collection") {
       await createCollectionRecord(type);
