@@ -2,7 +2,17 @@ import Image from "next/image";
 import { CalendarDays, Clock3, MapPin, Image as ImageIcon } from "lucide-react";
 import Link from "next/link";
 
-import type { Event, EventStatus } from "@/types/event";
+import type { Event, EventStatus, EventWeekday } from "@/types/event";
+
+type EventImage = NonNullable<Event["coverImage"]>;
+
+function getEventImage(event: Event): EventImage | undefined {
+  if (event.coverImage) return event.coverImage;
+
+  return event.media?.find(
+    (asset): asset is EventImage => asset.type === "image",
+  );
+}
 
 interface EventCardProps {
   event: Event;
@@ -35,11 +45,50 @@ function formatDate(date: string): string {
   }).format(parsedDate);
 }
 
+const WEEKDAY_ORDER: EventWeekday[] = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+];
+
+const WEEKDAY_LABELS: Record<EventWeekday, string> = {
+  monday: "lunes",
+  tuesday: "martes",
+  wednesday: "miércoles",
+  thursday: "jueves",
+  friday: "viernes",
+  saturday: "sábados",
+  sunday: "domingos",
+};
+
+/** Convierte los días de recurrencia en una expresión legible. */
+function formatWeekdays(days: EventWeekday[]): string {
+  const labels = WEEKDAY_ORDER.filter((day) => days.includes(day)).map(
+    (day) => WEEKDAY_LABELS[day],
+  );
+
+  return `Todos los ${new Intl.ListFormat("es-AR", {
+    style: "long",
+    type: "conjunction",
+  }).format(labels)}`;
+}
+
 export default function EventCard({ event }: EventCardProps) {
-  const dateLabel =
-    event.endDate && event.endDate !== event.date
+  const dateLabel = event.recurrence
+    ? formatWeekdays(event.recurrence.daysOfWeek)
+    : event.endDate && event.endDate !== event.date
       ? `Del ${formatDate(event.date)} al ${formatDate(event.endDate)}`
       : formatDate(event.date);
+
+  const recurrencePeriod = event.recurrence
+    ? event.recurrence.until
+      ? `Desde ${formatDate(event.date)} hasta ${formatDate(event.recurrence.until)}`
+      : `Desde ${formatDate(event.date)} · Sin fecha de finalización`
+    : null;
 
   const timeLabel = event.startTime
     ? event.endTime
@@ -49,6 +98,8 @@ export default function EventCard({ event }: EventCardProps) {
       ? `Hasta las ${event.endTime}`
       : null;
 
+  const image = getEventImage(event);
+
   return (
     <Link
       href={`/events/${event.slug}`}
@@ -57,10 +108,10 @@ export default function EventCard({ event }: EventCardProps) {
       <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-shadow duration-300 group-hover:shadow-lg">
         {/* Cover image */}
         <div className="relative aspect-[16/9] overflow-hidden bg-surface">
-          {event.coverImage ? (
+          {image ? (
             <Image
-              src={event.coverImage.src}
-              alt={event.coverImage.alt}
+              src={image.src}
+              alt={image.alt}
               fill
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               className="object-cover transition-transform duration-500 group-hover:scale-105"
@@ -79,6 +130,12 @@ export default function EventCard({ event }: EventCardProps) {
           >
             {statusLabels[event.status]}
           </span>
+
+          {event.recurrence && event.status !== "cancelled" && (
+            <span className="absolute right-3 top-3 rounded-md bg-white/90 px-3 py-1 text-xs font-semibold text-secondary shadow-sm backdrop-blur">
+              {event.recurrence.until ? "Recurrente" : "Permanente"}
+            </span>
+          )}
         </div>
 
         {/* Event information */}
@@ -100,7 +157,15 @@ export default function EventCard({ event }: EventCardProps) {
                 className="mt-0.5 shrink-0 text-secondary"
               />
 
-              <span>{dateLabel}</span>
+              <div className="min-w-0">
+                <span>{dateLabel}</span>
+
+                {recurrencePeriod && (
+                  <p className="mt-1 text-xs leading-relaxed text-foreground/50">
+                    {recurrencePeriod}
+                  </p>
+                )}
+              </div>
             </div>
 
             {timeLabel && (

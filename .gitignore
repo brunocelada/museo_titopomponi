@@ -3,6 +3,7 @@
 #added
 bc_resources
 media-library
+logs
 
 # dependencies
 /node_modules

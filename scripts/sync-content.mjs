@@ -13,7 +13,7 @@
  *
  * Importante:
  * - Nunca modifica, renombra ni elimina archivos de `media-library/`.
- * - Nunca elimina archivos de `public/media/` automáticamente.
+ * - Solo elimina archivos obsoletos de `public/media/` después de confirmación.
  * - Solo publica registros cuyo `publicationStatus` sea "published".
  * - Los archivos que no aparecen en `publish.json` no se copian.
  *
@@ -21,12 +21,6 @@
  *   npm run content:sync
  *   npm run content:sync -- --dry-run
  *   node scripts/sync-content.mjs --help
- *
- * CAMBIOS
- *
- * - Ver qué voy a hacer para los archivos que ya no figuran en
- * public.json, para ver si se pueden eliminar automáticamente o no.
- * Se puede añadir la opción.
  */
 
 import {
@@ -37,12 +31,16 @@ import {
   readdir,
   rename,
   stat,
+  unlink,
   utimes,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { createInterface } from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
+import { createLogger, runWithLogging } from "./lib/logger.mjs";
 
 // -----------------------------------------------------------------------------
 // 1. Configuración general
@@ -50,6 +48,7 @@ import { createHash } from "node:crypto";
 
 const SCRIPT_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIRECTORY, "..");
+const logger = createLogger("sync-content");
 
 const PATHS = {
   content: path.join(PROJECT_ROOT, "content"),
@@ -59,28 +58,43 @@ const PATHS = {
 };
 
 /**
- * Relaciona cada tipo de contenido con sus nombres de archivo y directorios.
- * La estructura relativa debajo de `content/<tipo>` debe coincidir con la de
- * `media-library/<tipo>`.
+ * Relaciona cada entidad con su descriptor y JSON generado.
+ * `mediaKey` permite que CollectionItem mantenga sus descriptores en
+ * content/collection-items, mientras sus archivos originales viven en
+ * media-library/collections con la misma ruta relativa.
  */
 const CONTENT_TYPES = [
   {
     key: "events",
+    mediaKey: "events",
+    usesMedia: true,
     label: "eventos",
     descriptorFile: "event.json",
     generatedFile: "events.json",
   },
   {
     key: "exhibitions",
+    mediaKey: "exhibitions",
+    usesMedia: true,
     label: "exposiciones",
     descriptorFile: "exhibition.json",
     generatedFile: "exhibitions.json",
   },
   {
     key: "collections",
-    label: "elementos de colección",
+    mediaKey: null,
+    usesMedia: false,
+    label: "colecciones",
     descriptorFile: "collection.json",
     generatedFile: "collections.json",
+  },
+  {
+    key: "collection-items",
+    mediaKey: "collections",
+    usesMedia: true,
+    label: "elementos de colección",
+    descriptorFile: "collection-item.json",
+    generatedFile: "collection-items.json",
   },
 ];
 
@@ -94,10 +108,20 @@ const MEDIA_EXTENSIONS = {
 const ALL_ALLOWED_EXTENSIONS = new Set(
   Object.values(MEDIA_EXTENSIONS).flatMap((extensions) => [...extensions]),
 );
+const EVENT_WEEKDAYS = new Set([
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+]);
 
 const args = new Set(process.argv.slice(2));
 const isDryRun = args.has("--dry-run");
 const showHelp = args.has("--help") || args.has("-h");
+const rl = createInterface({ input, output });
 
 // -----------------------------------------------------------------------------
 // 2. Utilidades generales
@@ -117,8 +141,9 @@ Opciones:
   --dry-run   Valida y muestra las operaciones sin copiar ni generar archivos.
   --help      Muestra esta ayuda.
 
-El script lee content/ y media-library/, copia los archivos enumerados en
-publish.json a public/media/ y genera los índices en src/data/generated/.
+El script permite cambiar publicationStatus, valida los manifiestos, copia
+los archivos autorizados y actualiza los índices. También detecta recursos
+obsoletos y pregunta antes de eliminar sus copias de public/media/.
 `);
 }
 
@@ -171,14 +196,53 @@ async function readJsonFile(filePath) {
   }
 }
 
-/** Escribe JSON con formato legible y salto de línea final. */
+/**
+ * Espera una cantidad determinada de milisegundos.
+ */
+function delay(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+/**
+ * Intenta reemplazar un archivo varias veces cuando Windows o OneDrive
+ * lo mantienen bloqueado temporalmente.
+ */
+async function renameWithRetry(sourcePath, destinationPath) {
+  const maxAttempts = 6;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await rename(sourcePath, destinationPath);
+      return;
+    } catch (error) {
+      const retryableErrors = ["EPERM", "EACCES", "EBUSY"];
+
+      if (!retryableErrors.includes(error.code) || attempt === maxAttempts) {
+        throw new Error(
+          `No se pudo reemplazar ${toPosixPath(
+            path.relative(PROJECT_ROOT, destinationPath),
+          )}. Windows puede estar bloqueando el archivo. Código: ${error.code ?? "desconocido"}.`,
+        );
+      }
+
+      console.log(
+        `Archivo temporalmente bloqueado. Reintentando (${attempt}/${maxAttempts})...`,
+      );
+
+      await delay(500 * attempt);
+    }
+  }
+}
+
+/** Escribe JSON de forma temporal antes de reemplazar el archivo original. */
 async function writeJsonFile(filePath, value) {
   await mkdir(path.dirname(filePath), { recursive: true });
+
   const temporaryPath = `${filePath}.tmp`;
   const json = `${JSON.stringify(value, null, 2)}\n`;
 
   await writeFile(temporaryPath, json, "utf8");
-  await rename(temporaryPath, filePath);
+  await renameWithRetry(temporaryPath, filePath);
 }
 
 /**
@@ -254,7 +318,9 @@ async function findDescriptorDirectories(rootDirectory, descriptorFile) {
  */
 async function discoverRecords(config, errors) {
   const contentRoot = path.join(PATHS.content, config.key);
-  const mediaRoot = path.join(PATHS.mediaLibrary, config.key);
+  const mediaRoot = config.mediaKey
+    ? path.join(PATHS.mediaLibrary, config.mediaKey)
+    : null;
   const directories = await findDescriptorDirectories(
     contentRoot,
     config.descriptorFile,
@@ -276,7 +342,9 @@ async function discoverRecords(config, errors) {
         descriptorPath,
         contentDirectory: directory,
         relativeDirectory,
-        mediaDirectory: path.join(mediaRoot, relativeDirectory),
+        mediaDirectory: mediaRoot
+          ? path.join(mediaRoot, relativeDirectory)
+          : null,
       });
     } catch (error) {
       errors.push(error.message);
@@ -338,8 +406,17 @@ function validateRecord(record, errors) {
     valid = false;
   }
 
-  // Los borradores pueden tener descripción vacía; los publicados no.
-  if (typeof data.description !== "string") {
+  // La descripción es opcional en Collection y obligatoria al publicar
+  // eventos, exposiciones y elementos individuales.
+  if (config.key === "collections") {
+    if (
+      data.description !== undefined &&
+      typeof data.description !== "string"
+    ) {
+      errors.push(`${context}: 'description' debe ser un texto.`);
+      valid = false;
+    }
+  } else if (typeof data.description !== "string") {
     errors.push(`${context}: 'description' debe ser un texto.`);
     valid = false;
   } else if (isPublished && data.description.trim() === "") {
@@ -373,6 +450,87 @@ function validateRecord(record, errors) {
     ) {
       errors.push(`${context}: endDate no puede ser anterior a date.`);
       valid = false;
+    }
+    // Validación de actividades recurrentes.
+    if (data.recurrence !== undefined) {
+      const recurrence = data.recurrence;
+
+      if (
+        !recurrence ||
+        typeof recurrence !== "object" ||
+        Array.isArray(recurrence)
+      ) {
+        errors.push(`${context}: 'recurrence' debe ser un objeto.`);
+        valid = false;
+      } else {
+        if (recurrence.frequency !== "weekly") {
+          errors.push(`${context}: recurrence.frequency debe ser 'weekly'.`);
+          valid = false;
+        }
+
+        // Una actividad recurrente necesita una fecha de inicio válida.
+        if (!isValidDateString(data.date)) {
+          errors.push(
+            `${context}: un evento recurrente necesita una fecha 'date' válida.`,
+          );
+          valid = false;
+        }
+
+        if (
+          !Array.isArray(recurrence.daysOfWeek) ||
+          recurrence.daysOfWeek.length === 0
+        ) {
+          errors.push(
+            `${context}: recurrence.daysOfWeek debe contener al menos un día.`,
+          );
+          valid = false;
+        } else {
+          const invalidDays = recurrence.daysOfWeek.filter(
+            (day) => !EVENT_WEEKDAYS.has(day),
+          );
+
+          if (invalidDays.length > 0) {
+            errors.push(
+              `${context}: días no válidos en recurrence.daysOfWeek: ${invalidDays.join(", ")}.`,
+            );
+            valid = false;
+          }
+
+          if (
+            new Set(recurrence.daysOfWeek).size !== recurrence.daysOfWeek.length
+          ) {
+            errors.push(
+              `${context}: recurrence.daysOfWeek no debe contener días repetidos.`,
+            );
+            valid = false;
+          }
+        }
+
+        if (recurrence.until !== undefined) {
+          if (!isValidDateString(recurrence.until)) {
+            errors.push(
+              `${context}: recurrence.until debe tener formato YYYY-MM-DD.`,
+            );
+            valid = false;
+          } else if (
+            isValidDateString(data.date) &&
+            recurrence.until < data.date
+          ) {
+            errors.push(
+              `${context}: recurrence.until no puede ser anterior a date.`,
+            );
+            valid = false;
+          }
+        }
+
+        // endDate se reserva para eventos puntuales de varios días.
+        if (data.endDate !== undefined) {
+          errors.push(
+            `${context}: no combines 'endDate' con 'recurrence'. Para finalizar una actividad semanal utilizá 'recurrence.until'.`,
+          );
+          valid = false;
+        }
+      }
     }
     if (data.status !== undefined && data.status !== "cancelled") {
       errors.push(
@@ -413,8 +571,68 @@ function validateRecord(record, errors) {
   }
 
   if (config.key === "collections") {
+    if (!Array.isArray(data.itemIds)) {
+      errors.push(`${context}: 'itemIds' debe ser un array de IDs.`);
+      valid = false;
+    } else {
+      if (isPublished && data.itemIds.length === 0) {
+        errors.push(
+          `${context}: una colección publicada debe contener al menos un elemento.`,
+        );
+        valid = false;
+      }
+      if (
+        data.itemIds.some(
+          (itemId) => typeof itemId !== "string" || !itemId.trim(),
+        )
+      ) {
+        errors.push(
+          `${context}: todos los valores de 'itemIds' deben ser strings no vacíos.`,
+        );
+        valid = false;
+      }
+      if (new Set(data.itemIds).size !== data.itemIds.length) {
+        errors.push(`${context}: 'itemIds' no debe contener IDs repetidos.`);
+        valid = false;
+      }
+    }
+
+    if (
+      data.coverItemId !== undefined &&
+      (typeof data.coverItemId !== "string" || !data.coverItemId.trim())
+    ) {
+      errors.push(`${context}: 'coverItemId' debe ser un ID válido.`);
+      valid = false;
+    }
+    if (
+      data.coverItemId !== undefined &&
+      Array.isArray(data.itemIds) &&
+      !data.itemIds.includes(data.coverItemId)
+    ) {
+      errors.push(
+        `${context}: 'coverItemId' debe estar incluido en 'itemIds'.`,
+      );
+      valid = false;
+    }
+  }
+
+  if (config.key === "collection-items") {
+    const allowedTypes = [
+      "artwork",
+      "photograph",
+      "video",
+      "document",
+      "audio",
+      "object",
+      "other",
+    ];
     if (isPublished || data.type !== undefined) {
-      if (!requireString(data.type, "type", context, errors)) valid = false;
+      if (!allowedTypes.includes(data.type)) {
+        errors.push(
+          `${context}: 'type' debe ser uno de: ${allowedTypes.join(", ")}.`,
+        );
+        valid = false;
+      }
     }
     if (isPublished || data.category !== undefined) {
       if (!requireString(data.category, "category", context, errors))
@@ -460,6 +678,49 @@ function validateUniqueIdentifiers(records, errors) {
         );
       } else {
         slugs.set(slugKey, context);
+      }
+    }
+  }
+}
+
+/** Verifica que las colecciones apunten a elementos individuales existentes. */
+function validateCollectionReferences(records, errors) {
+  const itemsById = new Map();
+
+  for (const record of records) {
+    if (record.config.key !== "collection-items") continue;
+    if (typeof record.data?.id === "string")
+      itemsById.set(record.data.id, record);
+  }
+
+  for (const record of records) {
+    if (
+      record.config.key !== "collections" ||
+      !Array.isArray(record.data?.itemIds)
+    )
+      continue;
+    const context = toPosixPath(
+      path.relative(PROJECT_ROOT, record.descriptorPath),
+    );
+
+    for (const itemId of record.data.itemIds) {
+      if (typeof itemId !== "string") continue;
+      const itemRecord = itemsById.get(itemId);
+
+      if (!itemRecord) {
+        errors.push(
+          `${context}: no existe un CollectionItem con ID '${itemId}'.`,
+        );
+        continue;
+      }
+
+      if (
+        record.data.publicationStatus === "published" &&
+        itemRecord.data.publicationStatus !== "published"
+      ) {
+        errors.push(
+          `${context}: el elemento '${itemId}' está en borrador y no puede formar parte de una colección publicada.`,
+        );
       }
     }
   }
@@ -679,7 +940,13 @@ async function readPublishManifest(record, errors, warnings) {
       }
     }
 
-    for (const optionalTextField of ["alt", "caption", "title", "poster"]) {
+    for (const optionalTextField of [
+      "alt",
+      "caption",
+      "description",
+      "poster",
+      "fileName",
+    ]) {
       if (
         rawAsset[optionalTextField] !== undefined &&
         typeof rawAsset[optionalTextField] !== "string"
@@ -688,6 +955,13 @@ async function readPublishManifest(record, errors, warnings) {
           `${assetContext}: '${optionalTextField}' debe ser un texto.`,
         );
       }
+    }
+
+    // Compatibilidad con manifiestos anteriores: title pasa a caption.
+    if (rawAsset.title !== undefined && typeof rawAsset.title !== "string") {
+      errors.push(
+        `${assetContext}: 'title' debe ser un texto si se proporciona.`,
+      );
     }
 
     const source = await validateSourceFile(
@@ -699,7 +973,7 @@ async function readPublishManifest(record, errors, warnings) {
     if (!source) continue;
 
     const destinationRelative = path.posix.join(
-      record.config.key,
+      record.config.mediaKey,
       record.relativeDirectory,
       relativeFile,
     );
@@ -749,14 +1023,14 @@ async function readPublishManifest(record, errors, warnings) {
       url: `/media/${encodeUrlPath(destinationRelative)}`,
       role,
       alt: rawAsset.alt,
-      caption: rawAsset.caption,
-      title: rawAsset.title,
-      fileName: path.posix.basename(relativeFile),
+      caption: rawAsset.caption ?? rawAsset.title,
+      description: rawAsset.description,
+      fileName: rawAsset.fileName ?? path.posix.basename(relativeFile),
       posterRelative,
       posterUrl: posterRelative
         ? `/media/${encodeUrlPath(
             path.posix.join(
-              record.config.key,
+              record.config.mediaKey,
               record.relativeDirectory,
               posterRelative,
             ),
@@ -778,6 +1052,7 @@ function toMediaAsset(asset) {
     id: asset.id,
     type: asset.type,
     src: asset.url,
+    ...(asset.description ? { description: asset.description } : {}),
   };
 
   if (asset.type === "image") {
@@ -799,14 +1074,12 @@ function toMediaAsset(asset) {
   if (asset.type === "audio") {
     return {
       ...common,
-      ...(asset.title ? { title: asset.title } : {}),
       ...(asset.caption ? { caption: asset.caption } : {}),
     };
   }
 
   return {
     ...common,
-    ...(asset.title ? { title: asset.title } : {}),
     fileName: asset.fileName,
     ...(asset.caption ? { caption: asset.caption } : {}),
   };
@@ -816,8 +1089,18 @@ function toMediaAsset(asset) {
 function calculateEventStatus(event, today) {
   if (event.status === "cancelled") return "cancelled";
 
-  // Si no hay endDate, date funciona como el último día del evento.
+  // Las actividades recurrentes permanecen vigentes hasta su fecha límite.
+  if (event.recurrence) {
+    const until = event.recurrence.until;
+
+    if (until && today > until) return "past";
+
+    return "upcoming";
+  }
+
+  // Eventos puntuales: date o endDate determinan cuándo terminan.
   const lastDay = event.endDate ?? event.date;
+
   return today > lastDay ? "past" : "upcoming";
 }
 
@@ -863,8 +1146,12 @@ function buildGeneratedRecord(record, assets, today) {
     };
   }
 
-  // CollectionItem no posee coverImage en su tipo actual, por lo que todos
-  // los archivos seleccionados se conservan en su propiedad `media`.
+  if (config.key === "collections") {
+    // Collection agrupa IDs de CollectionItem y no posee archivos propios.
+    return { ...data };
+  }
+
+  // Los archivos multimedia pertenecen a cada CollectionItem.
   return {
     ...data,
     media: mediaAssets,
@@ -931,7 +1218,7 @@ async function copyPosterIfNeeded(asset, record) {
   );
 
   const posterDestinationRelative = path.posix.join(
-    record.config.key,
+    record.config.mediaKey,
     record.relativeDirectory,
     asset.posterRelative,
   );
@@ -993,12 +1280,14 @@ async function prepareSyncPlan(errors, warnings) {
   }
 
   validateUniqueIdentifiers(allRecords, errors);
+  validateCollectionReferences(allRecords, errors);
 
   const today = getTodayLocalDate();
   const generated = {
     events: [],
     exhibitions: [],
     collections: [],
+    "collection-items": [],
   };
   const copyTasks = [];
 
@@ -1009,7 +1298,9 @@ async function prepareSyncPlan(errors, warnings) {
     // Los borradores se conservan en content/, pero no se generan ni publican.
     if (record.data.publicationStatus === "draft") continue;
 
-    const assets = await readPublishManifest(record, errors, warnings);
+    const assets = record.config.usesMedia
+      ? await readPublishManifest(record, errors, warnings)
+      : [];
     if (errors.length > 0) continue;
 
     const generatedRecord = buildGeneratedRecord(record, assets, today);
@@ -1029,12 +1320,510 @@ async function prepareSyncPlan(errors, warnings) {
       sensitivity: "base",
     }),
   );
+  generated["collection-items"].sort((a, b) =>
+    String(a.title).localeCompare(String(b.title), "es", {
+      sensitivity: "base",
+    }),
+  );
 
   return { generated, copyTasks, today, recordCount: allRecords.length };
 }
 
 // -----------------------------------------------------------------------------
-// 9. Ejecución de la sincronización
+// 9. Interacción: modificación de estados y reconciliación de medios
+// -----------------------------------------------------------------------------
+
+/** Pregunta y devuelve la respuesta escrita por el usuario. */
+async function ask(question, defaultValue = "") {
+  const suffix = defaultValue ? ` [${defaultValue}]` : "";
+  return (await rl.question(`${question}${suffix}: `)).trim() || defaultValue;
+}
+
+/** Pregunta Sí/No. La respuesta predeterminada es No. */
+async function askYesNo(question, defaultValue = false) {
+  const defaultLabel = defaultValue ? "S/n" : "s/N";
+
+  while (true) {
+    const answer = (
+      await ask(`${question} (${defaultLabel})`, defaultValue ? "s" : "n")
+    )
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+
+    if (["s", "si", "y", "yes"].includes(answer)) return true;
+    if (["n", "no"].includes(answer)) return false;
+    console.log("Respuesta no válida. Escribí S o N.");
+  }
+}
+
+/** Interpreta selecciones como "1,3,5-7", "all" o "todos". */
+function parseNumberSelection(value, total) {
+  const normalized = value.trim().toLowerCase();
+  if (["all", "todos", "todo"].includes(normalized)) {
+    return Array.from({ length: total }, (_, index) => index);
+  }
+  if (!normalized) return [];
+
+  const selected = new Set();
+  for (const part of normalized.split(",").map((item) => item.trim())) {
+    if (/^\d+$/.test(part)) {
+      const number = Number(part);
+      if (number < 1 || number > total) {
+        throw new Error(`El número ${number} está fuera del listado.`);
+      }
+      selected.add(number - 1);
+      continue;
+    }
+
+    const range = part.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (!range) throw new Error(`Selección no válida: '${part}'.`);
+
+    const start = Number(range[1]);
+    const end = Number(range[2]);
+    if (start < 1 || end > total || start > end) {
+      throw new Error(`El rango '${part}' no es válido.`);
+    }
+    for (let number = start; number <= end; number += 1) {
+      selected.add(number - 1);
+    }
+  }
+
+  return [...selected].sort((a, b) => a - b);
+}
+
+/** Permite cambiar publicationStatus en descriptores ya existentes. */
+async function managePublicationStatuses() {
+  if (isDryRun) {
+    await logger.info("Cambio de estados omitido", { reason: "dry-run" });
+    console.log(
+      "Modo --dry-run: se omite la modificación de publicationStatus para no escribir en content/.",
+    );
+    return;
+  }
+
+  if (!input.isTTY || !output.isTTY) {
+    await logger.info("Cambio de estados omitido", {
+      reason: "non-interactive-input",
+    });
+    console.log(
+      "Entrada no interactiva: se omite la modificación de publicationStatus.",
+    );
+    return;
+  }
+
+  console.log("\nAdministración del estado de publicación");
+  const wantsChanges = await askYesNo(
+    "¿Querés modificar publicationStatus de registros existentes?",
+  );
+  if (!wantsChanges) {
+    await logger.info("El usuario decidió no modificar estados de publicación");
+    return;
+  }
+
+  const selectableTypes = CONTENT_TYPES;
+
+  let continueWithAnotherType = true;
+  while (continueWithAnotherType) {
+    console.log("\n¿Qué tipo de contenido querés modificar?");
+    selectableTypes.forEach((config, index) => {
+      console.log(`  ${index + 1}. ${config.label}`);
+    });
+
+    let typeIndex = -1;
+    while (typeIndex < 0 || typeIndex >= selectableTypes.length) {
+      const typeAnswer = await ask("Seleccioná el tipo (número)");
+      typeIndex = Number(typeAnswer) - 1;
+      if (
+        !Number.isInteger(typeIndex) ||
+        typeIndex < 0 ||
+        typeIndex >= selectableTypes.length
+      ) {
+        typeIndex = -1;
+        console.log("Tipo no válido. Elegí uno de los números del listado.");
+      }
+    }
+
+    const config = selectableTypes[typeIndex];
+    const discoveryErrors = [];
+    const discoveredRecords = await discoverRecords(config, discoveryErrors);
+    const records = discoveredRecords.filter(
+      (record) =>
+        record.data &&
+        typeof record.data === "object" &&
+        !Array.isArray(record.data),
+    );
+
+    if (discoveryErrors.length > 0) {
+      console.log("No se pudieron leer algunos descriptores:");
+      for (const error of discoveryErrors) console.log(`  - ${error}`);
+    }
+    if (records.length !== discoveredRecords.length) {
+      console.log(
+        "Se omitieron descriptores cuyo contenido no es un objeto JSON.",
+      );
+    }
+
+    if (records.length === 0) {
+      console.log(`No se encontraron registros válidos de ${config.label}.`);
+    } else {
+      console.log(
+        `\n${config.label[0].toUpperCase()}${config.label.slice(1)} encontrados:`,
+      );
+      records.forEach((record, index) => {
+        const status = ["draft", "published"].includes(
+          record.data?.publicationStatus,
+        )
+          ? record.data.publicationStatus
+          : `inválido: ${record.data?.publicationStatus ?? "sin definir"}`;
+        const relativePath = toPosixPath(
+          path.relative(PROJECT_ROOT, record.descriptorPath),
+        );
+        console.log(
+          `  ${index + 1}. ${record.data?.title ?? "Sin título"} [${status}]`,
+        );
+        console.log(`     ${relativePath}`);
+      });
+
+      let selectedIndexes = [];
+      while (true) {
+        const selection = await ask(
+          "¿Qué registros querés modificar? (ej. 1,3 o 2-4; all para todos; Enter para ninguno)",
+        );
+        try {
+          selectedIndexes = parseNumberSelection(selection, records.length);
+          break;
+        } catch (error) {
+          console.log(`Selección inválida: ${error.message}`);
+        }
+      }
+
+      if (selectedIndexes.length === 0) {
+        await logger.info(
+          "No se seleccionaron registros para cambiar de estado",
+          {
+            category: config.key,
+          },
+        );
+        console.log("No se seleccionaron registros.");
+      } else {
+        let nextStatus = "";
+        while (!["draft", "published"].includes(nextStatus)) {
+          nextStatus = (
+            await ask("Nuevo estado (draft/published)")
+          ).toLowerCase();
+          if (!["draft", "published"].includes(nextStatus)) {
+            console.log("Estado no válido. Escribí draft o published.");
+          }
+        }
+
+        const selectedRecords = selectedIndexes.map((index) => records[index]);
+        const recordsToUpdate = selectedRecords.filter(
+          (record) => record.data?.publicationStatus !== nextStatus,
+        );
+
+        if (recordsToUpdate.length === 0) {
+          await logger.info("Los registros ya tenían el estado solicitado", {
+            category: config.key,
+            status: nextStatus,
+            selectedRecords: selectedRecords.length,
+          });
+          console.log(
+            `Los registros seleccionados ya tienen el estado '${nextStatus}'.`,
+          );
+        } else {
+          console.log(
+            `\nSe actualizarán ${recordsToUpdate.length} descriptor(es):`,
+          );
+          for (const record of recordsToUpdate) {
+            console.log(
+              `  - ${toPosixPath(path.relative(PROJECT_ROOT, record.descriptorPath))}`,
+            );
+          }
+
+          const confirmed = await askYesNo("¿Confirmás estos cambios?");
+          if (confirmed) {
+            for (const record of recordsToUpdate) {
+              record.data.publicationStatus = nextStatus;
+              await writeJsonFile(record.descriptorPath, record.data);
+            }
+            await logger.success("Estados de publicación actualizados", {
+              category: config.key,
+              newStatus: nextStatus,
+              updatedRecords: recordsToUpdate.length,
+              paths: recordsToUpdate
+                .slice(0, 10)
+                .map((record) =>
+                  toPosixPath(
+                    path.relative(PROJECT_ROOT, record.descriptorPath),
+                  ),
+                ),
+            });
+            console.log(
+              `${recordsToUpdate.length} descriptor(es) actualizado(s).`,
+            );
+          } else {
+            await logger.warn("Cambio de estados no confirmado", {
+              category: config.key,
+              requestedStatus: nextStatus,
+              selectedRecords: selectedRecords.length,
+            });
+            console.log("No se modificaron los estados seleccionados.");
+          }
+        }
+      }
+    }
+
+    continueWithAnotherType = await askYesNo(
+      "¿Querés modificar otra categoría?",
+    );
+  }
+}
+
+/**
+ * Extrae referencias /media/... de los campos src y poster de un JSON generado.
+ * Devuelve rutas relativas decodificadas, por ejemplo events/2026/evento/images/1.jpg.
+ */
+function mediaRelativePathFromUrl(url) {
+  if (typeof url !== "string" || !url.startsWith("/media/")) return null;
+
+  try {
+    const segments = url
+      .slice("/media/".length)
+      .split("/")
+      .map(decodeURIComponent);
+    if (
+      segments.length === 0 ||
+      segments.some(
+        (segment) => !segment || segment === "." || segment === "..",
+      )
+    ) {
+      return null;
+    }
+    return path.posix.join(...segments);
+  } catch {
+    return null;
+  }
+}
+
+function collectGeneratedMediaReferences(value, references) {
+  if (!value || typeof value !== "object") return;
+
+  if (Array.isArray(value)) {
+    for (const item of value) collectGeneratedMediaReferences(item, references);
+    return;
+  }
+
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "src" || key === "poster") {
+      const relativePath = mediaRelativePathFromUrl(child);
+      if (relativePath) references.add(relativePath);
+    }
+    if (child && typeof child === "object") {
+      collectGeneratedMediaReferences(child, references);
+    }
+  }
+}
+
+/** Lee los cuatro índices actuales; si falta alguno, no se usa como referencia histórica. */
+async function loadExistingGeneratedReferences(warnings) {
+  const generatedPaths = CONTENT_TYPES.map((config) => ({
+    config,
+    filePath: path.join(PATHS.generated, config.generatedFile),
+  }));
+  const existence = await Promise.all(
+    generatedPaths.map(({ filePath }) => pathExists(filePath)),
+  );
+
+  if (existence.every((exists) => !exists)) return null;
+  if (existence.some((exists) => !exists)) {
+    warnings.push(
+      "No se compararon recursos obsoletos: no están disponibles los cuatro índices generados anteriores.",
+    );
+    return null;
+  }
+
+  const references = new Set();
+  try {
+    for (const { config, filePath } of generatedPaths) {
+      const data = await readJsonFile(filePath);
+      if (!Array.isArray(data)) {
+        throw new Error(`${config.generatedFile} no contiene un array JSON.`);
+      }
+      collectGeneratedMediaReferences(data, references);
+    }
+    return references;
+  } catch (error) {
+    warnings.push(
+      `No se compararon recursos obsoletos porque los índices anteriores no se pudieron leer: ${error.message}`,
+    );
+    return null;
+  }
+}
+
+/** Crea el conjunto de rutas multimedia que formarán parte de los nuevos índices. */
+function collectPlannedMediaReferences(plan) {
+  const references = new Set();
+
+  for (const { asset, record } of plan.copyTasks) {
+    references.add(asset.destinationRelative);
+
+    if (asset.posterRelative && record.config.mediaKey) {
+      references.add(
+        path.posix.join(
+          record.config.mediaKey,
+          record.relativeDirectory,
+          asset.posterRelative,
+        ),
+      );
+    }
+  }
+
+  return references;
+}
+
+/**
+ * Compara manifiestos actuales con índices anteriores y nuevos.
+ * - En manifiestos pero no en los índices anteriores: advertencia.
+ * - En índices anteriores pero no en el plan nuevo: candidato obsoleto.
+ */
+async function compareGeneratedMedia(plan, warnings) {
+  const previousReferences = await loadExistingGeneratedReferences(warnings);
+  if (!previousReferences) {
+    return {
+      missingFromPrevious: [],
+      obsolete: [],
+      comparisonAvailable: false,
+    };
+  }
+
+  const plannedReferences = collectPlannedMediaReferences(plan);
+  const missingFromPrevious = [...plannedReferences]
+    .filter((file) => !previousReferences.has(file))
+    .sort((a, b) => a.localeCompare(b, "es"));
+  const obsolete = [...previousReferences]
+    .filter((file) => !plannedReferences.has(file))
+    .sort((a, b) => a.localeCompare(b, "es"));
+
+  if (missingFromPrevious.length > 0) {
+    warnings.push(
+      `Hay ${missingFromPrevious.length} archivo(s) autorizado(s) actualmente por publish.json que todavía no aparecen en los índices generados anteriores y se incorporarán al regenerarlos:\n${missingFromPrevious.map((file) => `      - ${file}`).join("\n")}`,
+    );
+  }
+
+  return { missingFromPrevious, obsolete, comparisonAvailable: true };
+}
+
+/** Muestra los candidatos obsoletos y solicita autorización para borrarlos. */
+async function confirmObsoleteMediaRemoval(obsolete) {
+  if (obsolete.length === 0) return false;
+
+  console.log(
+    `\nSe detectaron ${obsolete.length} archivo(s) que ya no están referenciados en el nuevo plan:`,
+  );
+  obsolete.forEach((file) => console.log(`  - ${file}`));
+
+  if (isDryRun) {
+    console.log(
+      "Modo --dry-run: no se solicitará confirmación ni se eliminarán archivos.",
+    );
+    return false;
+  }
+
+  if (!input.isTTY || !output.isTTY) {
+    console.log(
+      "Entrada no interactiva: se conservarán las copias obsoletas de public/media/.",
+    );
+    return false;
+  }
+
+  return askYesNo(
+    `¿Querés eliminar estas ${obsolete.length} copia(s) de public/media? Los índices nuevos dejarán de referenciarlas de todos modos`,
+  );
+}
+
+/**
+ * Comprueba cada directorio de la ruta con lstat para evitar seguir enlaces
+ * simbólicos que pudieran salir de public/media/.
+ */
+async function inspectPublicMediaTarget(relativeFile) {
+  let currentDirectory = PATHS.publicMedia;
+  const segments = relativeFile.split("/");
+
+  try {
+    const rootInfo = await lstat(currentDirectory);
+    if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) return "unsafe";
+  } catch (error) {
+    if (error?.code === "ENOENT") return "missing";
+    throw error;
+  }
+
+  for (const segment of segments.slice(0, -1)) {
+    currentDirectory = path.join(currentDirectory, segment);
+    try {
+      const directoryInfo = await lstat(currentDirectory);
+      if (directoryInfo.isSymbolicLink() || !directoryInfo.isDirectory())
+        return "unsafe";
+    } catch (error) {
+      if (error?.code === "ENOENT") return "missing";
+      throw error;
+    }
+  }
+
+  const destinationPath = path.join(currentDirectory, segments.at(-1));
+  try {
+    const fileInfo = await lstat(destinationPath);
+    if (fileInfo.isSymbolicLink() || !fileInfo.isFile()) return "unsafe";
+    return { status: "file", destinationPath };
+  } catch (error) {
+    if (error?.code === "ENOENT") return "missing";
+    throw error;
+  }
+}
+
+/** Elimina solo archivos regulares dentro de public/media y nunca sigue enlaces. */
+async function removeObsoletePublicMediaFiles(relativeFiles, warnings) {
+  let removedCount = 0;
+  let missingCount = 0;
+
+  for (const relativeFile of relativeFiles) {
+    const destinationPath = path.resolve(
+      PATHS.publicMedia,
+      ...relativeFile.split("/"),
+    );
+
+    if (!isPathInside(PATHS.publicMedia, destinationPath)) {
+      warnings.push(
+        `No se eliminó '${relativeFile}': la ruta sale de public/media/.`,
+      );
+      continue;
+    }
+
+    try {
+      const inspected = await inspectPublicMediaTarget(relativeFile);
+      if (inspected === "missing") {
+        missingCount += 1;
+        continue;
+      }
+      if (inspected === "unsafe") {
+        warnings.push(
+          `No se eliminó '${relativeFile}': contiene un enlace simbólico o una ruta que no es un archivo/directorio regular.`,
+        );
+        continue;
+      }
+
+      await unlink(inspected.destinationPath);
+      removedCount += 1;
+    } catch (error) {
+      warnings.push(`No se pudo eliminar '${relativeFile}': ${error.message}`);
+    }
+  }
+
+  return { removedCount, missingCount };
+}
+
+// -----------------------------------------------------------------------------
+// 10. Ejecución de la sincronización
 // -----------------------------------------------------------------------------
 
 /** Muestra los resultados de manera resumida en la terminal. */
@@ -1042,6 +1831,7 @@ function printSummary({
   generated,
   copyCount,
   unchangedCount,
+  removedCount = 0,
   today,
   recordCount,
 }) {
@@ -1051,11 +1841,13 @@ function printSummary({
   console.log(`Registros encontrados: ${recordCount}`);
   console.log(`Eventos publicados: ${generated.events.length}`);
   console.log(`Exposiciones publicadas: ${generated.exhibitions.length}`);
+  console.log(`Colecciones publicadas: ${generated.collections.length}`);
   console.log(
-    `Elementos de colección publicados: ${generated.collections.length}`,
+    `Elementos de colección publicados: ${generated["collection-items"].length}`,
   );
   console.log(`Archivos copiados: ${copyCount}`);
   console.log(`Archivos sin cambios: ${unchangedCount}`);
+  console.log(`Copias obsoletas eliminadas: ${removedCount}`);
 }
 
 /**
@@ -1064,105 +1856,173 @@ function printSummary({
  * operaciones que escriben archivos.
  */
 async function main() {
-  if (showHelp) {
-    printHelp();
-    return;
-  }
-
-  const errors = [];
-  const warnings = [];
-
-  console.log("Museo Tito Pomponi - sincronización de contenidos");
-  console.log(
-    isDryRun ? "Modo: simulación (--dry-run)\n" : "Modo: escritura\n",
-  );
-
-  const plan = await prepareSyncPlan(errors, warnings);
-
-  if (warnings.length > 0) {
-    console.log("Avisos:");
-    for (const warning of warnings) console.log(`  - ${warning}`);
-  }
-
-  if (errors.length > 0) {
-    console.error(
-      "\nSe encontraron errores. No se copiaron archivos ni se actualizaron los índices:",
-    );
-    for (const error of errors) console.error(`  ✖ ${error}`);
-    process.exitCode = 1;
-    return;
-  }
-
-  if (isDryRun) {
-    console.log("\nArchivos que se copiarían:");
-    if (plan.copyTasks.length === 0) console.log("  (ninguno)");
-
-    for (const { asset } of plan.copyTasks) {
-      console.log(`  - ${asset.destinationRelative}`);
+  try {
+    if (showHelp) {
+      printHelp();
+      return;
     }
 
-    console.log("\nÍndices que se generarían:");
+    const errors = [];
+    const warnings = [];
+
+    console.log("Museo Tito Pomponi - sincronización de contenidos");
+    console.log(
+      isDryRun ? "Modo: simulación (--dry-run)\n" : "Modo: escritura\n",
+    );
+    await logger.info("Modo de sincronización", {
+      mode: isDryRun ? "dry-run" : "write",
+    });
+
+    // Los cambios de estado se realizan antes de construir el nuevo plan.
+    await managePublicationStatuses();
+
+    const plan = await prepareSyncPlan(errors, warnings);
+
+    if (errors.length > 0) {
+      await logger.error(
+        "Sincronización detenida por errores de validación",
+        new Error(`${errors.length} error(es) de validación`),
+        { errorCount: errors.length, errors: errors.slice(0, 8) },
+      );
+      console.error(
+        "\nSe encontraron errores. No se copiaron archivos ni se actualizaron los índices:",
+      );
+      for (const error of errors) console.error(`  ✖ ${error}`);
+      if (warnings.length > 0) {
+        console.log("\nAvisos:");
+        for (const warning of warnings) console.log(`  - ${warning}`);
+      }
+      process.exitCode = 1;
+      return;
+    }
+
+    // Compara el nuevo plan con los índices existentes antes de sobrescribirlos.
+    const comparison = await compareGeneratedMedia(plan, warnings);
+    const userConfirmedDeletion = await confirmObsoleteMediaRemoval(
+      comparison.obsolete,
+    );
+
+    await logger.info("Plan de sincronización preparado", {
+      recordCount: plan.recordCount,
+      filesToCopy: plan.copyTasks.length,
+      obsoleteCopies: comparison.obsolete.length,
+      obsoleteDeletionConfirmed: userConfirmedDeletion,
+      warnings: warnings.length,
+      warningSamples: warnings.slice(0, 5),
+      isDryRun,
+    });
+
+    if (isDryRun) {
+      if (warnings.length > 0) {
+        console.log("Avisos:");
+        for (const warning of warnings) console.log(`  - ${warning}`);
+      }
+
+      console.log("\nArchivos que se copiarían:");
+      if (plan.copyTasks.length === 0) console.log("  (ninguno)");
+      for (const { asset } of plan.copyTasks) {
+        console.log(`  - ${asset.destinationRelative}`);
+      }
+
+      console.log("\nÍndices que se generarían:");
+      for (const config of CONTENT_TYPES) {
+        console.log(`  - src/data/generated/${config.generatedFile}`);
+      }
+
+      printSummary({
+        generated: plan.generated,
+        copyCount: plan.copyTasks.length,
+        unchangedCount: 0,
+        removedCount: 0,
+        today: plan.today,
+        recordCount: plan.recordCount,
+      });
+      await logger.success("Simulación de sincronización finalizada", {
+        recordCount: plan.recordCount,
+        filesToValidate: plan.copyTasks.length,
+        warnings: warnings.length,
+        warningSamples: warnings.slice(0, 5),
+      });
+      console.log("\nSimulación finalizada. No se modificó ningún archivo.");
+      return;
+    }
+
+    let copyCount = 0;
+    let unchangedCount = 0;
+
+    // Copia los assets y los posters asociados antes de retirar archivos antiguos.
+    for (const { asset, record } of plan.copyTasks) {
+      const result = await copyAssetIfChanged(asset, PATHS.publicMedia);
+      if (result === "copied") copyCount += 1;
+      else unchangedCount += 1;
+
+      if (asset.posterRelative) {
+        const posterResult = await copyPosterIfNeeded(asset, record);
+        if (posterResult === "copied") copyCount += 1;
+        else if (posterResult === "unchanged") unchangedCount += 1;
+      }
+    }
+
+    // Regenera los cuatro índices. Las referencias obsoletas desaparecen aquí,
+    // independientemente de que el usuario autorice o no borrar las copias físicas.
     for (const config of CONTENT_TYPES) {
-      console.log(`  - src/data/generated/${config.generatedFile}`);
+      const outputPath = path.join(PATHS.generated, config.generatedFile);
+      await writeJsonFile(outputPath, plan.generated[config.key]);
+    }
+
+    let removedCount = 0;
+    if (userConfirmedDeletion) {
+      const removal = await removeObsoletePublicMediaFiles(
+        comparison.obsolete,
+        warnings,
+      );
+      removedCount = removal.removedCount;
+      if (removal.missingCount > 0) {
+        console.log(
+          `${removal.missingCount} copia(s) obsoleta(s) ya no existían en public/media/.`,
+        );
+      }
+    } else if (comparison.obsolete.length > 0) {
+      console.log(
+        "Las referencias obsoletas se quitaron de los nuevos índices; las copias físicas se conservaron en public/media/.",
+      );
     }
 
     printSummary({
       generated: plan.generated,
-      copyCount: plan.copyTasks.length,
-      unchangedCount: 0,
+      copyCount,
+      unchangedCount,
+      removedCount,
       today: plan.today,
       recordCount: plan.recordCount,
     });
-    console.log("\nSimulación finalizada. No se modificó ningún archivo.");
-    return;
-  }
 
-  let copyCount = 0;
-  let unchangedCount = 0;
+    await logger.success("Sincronización completada", {
+      recordCount: plan.recordCount,
+      copiedFiles: copyCount,
+      unchangedFiles: unchangedCount,
+      removedObsoleteFiles: removedCount,
+      obsoleteFilesDetected: comparison.obsolete.length,
+      warnings: warnings.length,
+      warningSamples: warnings.slice(0, 5),
+    });
 
-  // Copia los assets y los posters asociados, sin tocar los archivos fuente.
-  for (const { asset, record } of plan.copyTasks) {
-    const result = await copyAssetIfChanged(asset, PATHS.publicMedia);
-    if (result === "copied") copyCount += 1;
-    else unchangedCount += 1;
-
-    if (asset.posterRelative) {
-      const posterResult = await copyPosterIfNeeded(asset, record);
-      if (posterResult === "copied") copyCount += 1;
-      else if (posterResult === "unchanged") unchangedCount += 1;
+    if (warnings.length > 0) {
+      console.log("\nAvisos adicionales:");
+      for (const warning of warnings) console.log(`  - ${warning}`);
     }
+
+    console.log("\nSincronización finalizada correctamente.");
+  } finally {
+    rl.close();
   }
-
-  // Genera los índices que importarán los módulos de src/data/.
-  for (const config of CONTENT_TYPES) {
-    const outputPath = path.join(PATHS.generated, config.generatedFile);
-    await writeJsonFile(outputPath, plan.generated[config.key]);
-  }
-
-  printSummary({
-    generated: plan.generated,
-    copyCount,
-    unchangedCount,
-    today: plan.today,
-    recordCount: plan.recordCount,
-  });
-
-  if (warnings.length > 0) {
-    console.log("\nAvisos adicionales:");
-    for (const warning of warnings) console.log(`  - ${warning}`);
-  }
-
-  console.log("\nSincronización finalizada correctamente.");
-  console.log(
-    "Nota: los archivos que ya no figuran en publish.json no se eliminan de public/media/ automáticamente.",
-  );
 }
 
 // -----------------------------------------------------------------------------
-// 10. Arranque y manejo de errores inesperados
+// 11. Arranque y manejo de errores inesperados
 // -----------------------------------------------------------------------------
 
-main().catch((error) => {
+runWithLogging(logger, main).catch((error) => {
   console.error("\nError inesperado durante la sincronización:");
   console.error(error);
   process.exitCode = 1;

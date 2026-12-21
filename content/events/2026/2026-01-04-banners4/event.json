@@ -1,0 +1,13 @@
+{
+  "id": "evt_c80b1093-3306-44f1-8f75-182eb098ef48",
+  "slug": "banners4",
+  "title": "Banners4",
+  "description": "Banners 4",
+  "publicationStatus": "published",
+  "date": "2026-01-04",
+  "recurrence": {
+    "frequency": "weekly",
+    "daysOfWeek": ["monday"]
+  },
+  "location": "Museo Tito Pomponi"
+}

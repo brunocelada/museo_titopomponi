@@ -1,1 +1,349 @@
-[]
+[
+  {
+    "id": "exh_d4e93713-ac4b-4226-8d3c-12bd8cff1c15",
+    "slug": "carnavalfonzo",
+    "title": "Carnavalfonzo",
+    "description": "Se expusieron carruajes de la época de los Corsos de M. H. Alfonzo, fotografías, videos y piezas que rememoraron aquellas épocas de festividades y alegría.",
+    "publicationStatus": "published",
+    "startDate": "2026-02-14",
+    "endDate": "2026-02-15",
+    "location": "Museo Tito Pomponi",
+    "media": [
+      {
+        "id": "med_3c2409ce399826fc",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/20260216_225526.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_3a9648c3e48a2005",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/IMG_20260216_193806070_HDR.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_2816dcdba746849e",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/IMG_20260216_193816382_HDR.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_eafbf412a2423c0d",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260216_225936998.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_822b47fb0f8bf746",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260216_230000146.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_7bced5b434bd7221",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260216_231148425.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_041453709b5c0860",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260216_231151736.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_03fa4be83c7dd219",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260216_231156087.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_0d70da2e0730f252",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260216_231205185.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_3c264accaa0d0677",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260216_231226568.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_f1634e6ff9f8f0bf",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_012544686.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_b70e4013aa6eb214",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_012551686.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_17ee985af55a7deb",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_012602534.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_57b6f5bd9884a145",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_012625085.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_ada4d6af1e159e37",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_012727923.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_0113b163a82c3a41",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_012744534.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_fb24e15b1a038b76",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_012802158.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_79f5c7f418f65dde",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_012814700.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_4dbb236a5abc655a",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_012821780.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_271a4294851d0409",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_012836650.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_f6f2b7c39d6f94c7",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_013136070.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_cd6fe8b6ceaab0d9",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_013345116.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_dd1b7e03795ef8e1",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_013352424.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_3c467cfa45943fb8",
+        "type": "image",
+        "src": "/media/exhibitions/2026/carnavalfonzo/images/PXL_20260217_020706905.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_49671f1e98fd316d",
+        "type": "video",
+        "src": "/media/exhibitions/2026/carnavalfonzo/videos/20260216_194226.mp4"
+      },
+      {
+        "id": "med_5cdc5c5817079796",
+        "type": "video",
+        "src": "/media/exhibitions/2026/carnavalfonzo/videos/20260216_225622.mp4"
+      }
+    ],
+    "status": "past"
+  },
+  {
+    "id": "exh_9156e441-6cd8-4269-af83-cea59d47a669",
+    "slug": "exhibicion-principal",
+    "title": "Exhibición Principal",
+    "description": "Muestra principal del Museo Tito Pomponi.",
+    "publicationStatus": "published",
+    "startDate": "2025-11-15",
+    "location": "Museo Tito Pomponi",
+    "media": [
+      {
+        "id": "med_955e5e9d96114a8e",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_205953.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_3c776fd5c0cdca71",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_205957.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_e64f765fc149f1c4",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_205959.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_17bab93ccd655d1c",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210013.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_ec8e4c1b40111f16",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210021.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_dad7bac3913e839f",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210027.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_c51d101cc47263f0",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210042.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_119c987eed11c29b",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210126.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_6af612f1b46257f0",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210135.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_1054839022bb788c",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210147.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_fd8afc559ca33e72",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210245.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_1b82d27bfa9ff4cb",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210334.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_4dd01b4af2a0f599",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210339.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_7e87eae0bd1e5397",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210342.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_944b763f2e5ce9e9",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210357.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_f01cde8ab6324c3e",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210554.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_92039dccbddee166",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_210728.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_2c461105fff769e8",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_213749.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_12646de45f112b8c",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_213754.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_6103200ab469e3ed",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_213815.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_037c1e959a5520cc",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_213830.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_059107e9a4f66802",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20251115_213838.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_b636a6dda549cf86",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20260216_193844.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_0f87d5ae1203569f",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20260216_193908.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_ee98f469b470ccb9",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20260216_194157.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_606587d0b9601d4a",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20260216_194201.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_e7fb00c4ff056d1e",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20260216_194212.jpg",
+        "alt": "Imagen de la exposición"
+      },
+      {
+        "id": "med_26488e3cc7305b95",
+        "type": "image",
+        "src": "/media/exhibitions/2025/museo-tito-pomponi-main/images/20260216_194512.jpg",
+        "alt": "Imagen de la exposición"
+      }
+    ],
+    "status": "current"
+  }
+]

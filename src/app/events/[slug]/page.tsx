@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 
 import { events } from "@/data/events";
-import type { Event, EventStatus } from "@/types/event";
+import type { Event, EventStatus, EventWeekday } from "@/types/event";
 import type { MediaAsset } from "@/types/media";
 
 // -----------------------------------------------------------------------------
@@ -42,13 +42,62 @@ function formatDate(date: string): string {
   }).format(parsedDate);
 }
 
-/** Devuelve el rango de fechas del evento. */
+const WEEKDAY_ORDER: EventWeekday[] = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+];
+
+const WEEKDAY_LABELS: Record<EventWeekday, string> = {
+  monday: "lunes",
+  tuesday: "martes",
+  wednesday: "miércoles",
+  thursday: "jueves",
+  friday: "viernes",
+  saturday: "sábados",
+  sunday: "domingos",
+};
+
+/** Devuelve los días de recurrencia en español. */
+function formatWeekdays(days: EventWeekday[]): string {
+  const labels = WEEKDAY_ORDER.filter((day) => days.includes(day)).map(
+    (day) => WEEKDAY_LABELS[day],
+  );
+
+  return new Intl.ListFormat("es-AR", {
+    style: "long",
+    type: "conjunction",
+  }).format(labels);
+}
+
+/** Devuelve la fecha o frecuencia del evento. */
 function getDateLabel(event: Event): string {
+  if (event.recurrence) {
+    return `Todos los ${formatWeekdays(event.recurrence.daysOfWeek)}`;
+  }
+
   if (event.endDate && event.endDate !== event.date) {
     return `Del ${formatDate(event.date)} al ${formatDate(event.endDate)}`;
   }
 
   return formatDate(event.date);
+}
+
+/** Devuelve el período de vigencia de una actividad recurrente. */
+function getRecurrencePeriodLabel(event: Event): string | null {
+  if (!event.recurrence) return null;
+
+  const start = `Desde el ${formatDate(event.date)}`;
+
+  if (event.recurrence.until) {
+    return `${start} hasta el ${formatDate(event.recurrence.until)}`;
+  }
+
+  return `${start}, sin fecha de finalización`;
 }
 
 /** Devuelve el horario del evento, si está disponible. */
@@ -414,6 +463,7 @@ export default async function EventDetailPage({ params }: EventPageProps) {
   const dateLabel = getDateLabel(event);
   const timeLabel = getTimeLabel(event);
   const media = event.media ?? [];
+  const previewImage = getEventPreviewImage(event);
 
   return (
     <main className="min-h-full">
@@ -432,13 +482,23 @@ export default async function EventDetailPage({ params }: EventPageProps) {
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-14">
             {/* Event information */}
             <div className="space-y-6">
-              <span
-                className={`inline-flex rounded-md px-3 py-1.5 text-xs font-semibold ${
-                  statusStyles[event.status]
-                }`}
-              >
-                {statusLabels[event.status]}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex rounded-md px-3 py-1.5 text-xs font-semibold ${
+                    statusStyles[event.status]
+                  }`}
+                >
+                  {statusLabels[event.status]}
+                </span>
+
+                {event.recurrence && (
+                  <span className="inline-flex rounded-md bg-secondary/10 px-3 py-1.5 text-xs font-semibold text-secondary">
+                    {event.recurrence.until
+                      ? "Actividad recurrente"
+                      : "Actividad permanente"}
+                  </span>
+                )}
+              </div>
 
               <div className="space-y-4">
                 <h1 className="font-display text-4xl tracking-tight text-tertiary sm:text-5xl lg:text-6xl">
@@ -460,6 +520,22 @@ export default async function EventDetailPage({ params }: EventPageProps) {
 
                   <span>{dateLabel}</span>
                 </div>
+                {event.recurrence && (
+                  <div className="flex items-start gap-3 text-sm text-foreground/75">
+                    <CalendarDays
+                      size={20}
+                      className="mt-0.5 shrink-0 text-secondary"
+                    />
+
+                    <div>
+                      <p className="font-medium text-tertiary">
+                        Vigencia de la actividad
+                      </p>
+
+                      <p className="mt-1">{getRecurrencePeriodLabel(event)}</p>
+                    </div>
+                  </div>
+                )}
 
                 {timeLabel && (
                   <div className="flex items-start gap-3 text-sm text-foreground/75">
@@ -487,10 +563,10 @@ export default async function EventDetailPage({ params }: EventPageProps) {
 
             {/* Event cover */}
             <div className="relative aspect-[16/10] overflow-hidden rounded-xl border border-border bg-background">
-              {event.coverImage ? (
+              {previewImage ? (
                 <Image
-                  src={event.coverImage.src}
-                  alt={event.coverImage.alt}
+                  src={previewImage.src}
+                  alt={previewImage.alt || event.title}
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 50vw"

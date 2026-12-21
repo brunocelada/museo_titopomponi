@@ -1,0 +1,22 @@
+# Carpetas de build y dependencias
+node_modules
+bc_resources
+.next
+out
+logs
+
+# Archivos multimedia
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.svg
+*.ico
+*.mp4
+*.avi
+*.mov
+*.mp3
+*.wav
+*.docx
+*.pdf

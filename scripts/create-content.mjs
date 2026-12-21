@@ -1,58 +1,42 @@
 #!/usr/bin/env node
 
 /**
- * Creador interactivo de contenidos para el Museo Tito Pomponi.
+ * Creador interactivo de contenido para el Museo Tito Pomponi.
  *
- * Crea el descriptor (event.json, exhibition.json o collection.json) y el
- * manifiesto publish.json. También permite explorar los archivos existentes
- * en la carpeta multimedia y seleccionar cuáles se incluirán en publish.json.
+ * Responsabilidades:
+ * - Descubrir registros multimedia existentes a partir de files.txt.
+ * - Crear descriptores dentro de content/, replicando la ruta de media-library/.
+ * - Crear publish.json con los archivos enumerados en files.txt.
+ * - Completar automáticamente alt de imágenes cuando falte.
+ * - Ofrecer la ejecución de manage-metadata.mjs al finalizar.
  *
- * Este script NO copia, modifica, renombra ni elimina archivos multimedia.
- * La publicación física se realiza exclusivamente con sync-content.mjs.
+ * No copia archivos multimedia. sync-content.mjs es el único responsable de
+ * copiarlos a public/media/ y generar src/data/generated/.
  *
- * Ejemplos:
- *   node scripts/create-content.mjs --type event
- *   node scripts/create-content.mjs --type event --title "Navidad en el Museo" --date 2026-12-08
- *   node scripts/create-content.mjs --type exhibition
- *   node scripts/create-content.mjs --type collection
- *   node scripts/create-content.mjs --help
- *
- * Para adoptar una carpeta multimedia que ya existe, usar --folder con la ruta
- * relativa debajo de media-library/<tipo>, por ejemplo:
- *   --folder 2026/2026-12-08-navidad-en-el-museo
- *
- * CAMBIOS PARA HACERLE
- * -Relegar el trabajo de completar metadata al otro script, y ejecutarlo
- * cuando este finaliza.
- *
- * -Cuando se completa metadata, primero seleccionar aquellos archivos que
- * tienen alt, nombre o propiedades distintas. El resto, se puede colocar algo
- * predeterminado y lo mismo para todos los archivos automáticamente.
- *
- * -Preguntar si se va a cambiar el estado de "publicationStatus" a "published".
+ * Formato de files.txt: una ruta relativa por línea, respecto de la carpeta
+ * del registro. Ejemplos: images/001.jpg, videos/entrevista.mp4.
+ * Se admiten líneas vacías y comentarios que comiencen con #.
  */
 
 import { randomUUID } from "node:crypto";
-import { mkdir, lstat, readdir, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
-
-// -----------------------------------------------------------------------------
-// 1. Configuración del proyecto y formatos admitidos
-// -----------------------------------------------------------------------------
+import { spawnSync } from "node:child_process";
+import { createLogger, runWithLogging } from "./lib/logger.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
-
+const logger = createLogger("create-content");
 const ROOTS = {
   content: path.join(PROJECT_ROOT, "content"),
   media: path.join(PROJECT_ROOT, "media-library"),
 };
 
+const FILE_LIST_NAME = "files.txt";
 const MEDIA_FOLDERS = ["cover", "images", "videos", "audio", "documents"];
-
 const MEDIA_EXTENSIONS = {
   image: new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"]),
   video: new Set([".mp4", ".webm", ".ogv", ".mov"]),
@@ -60,22 +44,37 @@ const MEDIA_EXTENSIONS = {
   document: new Set([".pdf", ".doc", ".docx", ".odt", ".txt", ".rtf"]),
 };
 
+/**
+ * mediaKey indica dónde están los archivos originales.
+ * contentKey indica dónde se guarda el descriptor.
+ * Para CollectionItem se usa media-library/collections y content/collection-items.
+ */
 const CONTENT_CONFIG = {
   event: {
     label: "Evento",
-    plural: "events",
+    contentKey: "events",
+    mediaKey: "events",
     descriptor: "event.json",
     idPrefix: "evt",
   },
   exhibition: {
     label: "Exposición",
-    plural: "exhibitions",
+    contentKey: "exhibitions",
+    mediaKey: "exhibitions",
     descriptor: "exhibition.json",
     idPrefix: "exh",
   },
-  collection: {
+  "collection-item": {
     label: "Elemento de colección",
-    plural: "collections",
+    contentKey: "collection-items",
+    mediaKey: "collections",
+    descriptor: "collection-item.json",
+    idPrefix: "itm",
+  },
+  collection: {
+    label: "Colección",
+    contentKey: "collections",
+    mediaKey: null,
     descriptor: "collection.json",
     idPrefix: "col",
   },
@@ -91,33 +90,35 @@ const COLLECTION_ITEM_TYPES = [
   "other",
 ];
 
-// -----------------------------------------------------------------------------
-// 2. Argumentos de línea de comandos
-// -----------------------------------------------------------------------------
+const WEEKDAY_OPTIONS = [
+  { value: "monday", label: "lunes" },
+  { value: "tuesday", label: "martes" },
+  { value: "wednesday", label: "miércoles" },
+  { value: "thursday", label: "jueves" },
+  { value: "friday", label: "viernes" },
+  { value: "saturday", label: "sábado" },
+  { value: "sunday", label: "domingo" },
+];
 
-/** Convierte los argumentos --name value en un objeto sencillo. */
 function parseArguments(argv) {
-  const options = {};
-
+  const parsed = {};
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (!argument.startsWith("--")) continue;
-
     const key = argument.slice(2);
     const next = argv[index + 1];
-
     if (next && !next.startsWith("--")) {
-      options[key] = next;
+      parsed[key] = next;
       index += 1;
     } else {
-      options[key] = true;
+      parsed[key] = true;
     }
   }
-
-  return options;
+  return parsed;
 }
 
 const options = parseArguments(process.argv.slice(2));
+const rl = createInterface({ input, output });
 
 function printHelp() {
   console.log(`
@@ -125,45 +126,37 @@ Creador de contenidos - Museo Tito Pomponi
 
 Uso:
   node scripts/create-content.mjs --type event
-  node scripts/create-content.mjs --type event --title "Navidad en el Museo" --date 2026-12-08
   node scripts/create-content.mjs --type exhibition
+  node scripts/create-content.mjs --type collection-item
   node scripts/create-content.mjs --type collection
 
 Opciones:
-  --type       event | exhibition | collection
+  --type       event | exhibition | collection-item | collection
+  --folder     Ruta relativa debajo de media-library/<carpeta multimedia>
   --title      Título del contenido
-  --date       Fecha del evento (YYYY-MM-DD)
+  --date       Fecha YYYY-MM-DD (evento o elemento)
   --start-date Fecha inicial de una exposición (YYYY-MM-DD)
   --end-date   Fecha final opcional (YYYY-MM-DD)
-  --folder     Ruta relativa personalizada debajo de media-library/<tipo>
+  --start-time      Hora de inicio (HH:mm)
+  --end-time        Hora de finalización (HH:mm)
+  --days            Días de recurrencia, ej. "2,4"
+  --recurrence-until Fecha límite de una actividad recurrente (YYYY-MM-DD)
   --code       Código institucional o de inventario
   --category   Categoría de un elemento de colección
   --item-type  Tipo de elemento: ${COLLECTION_ITEM_TYPES.join(", ")}
   --help       Muestra esta ayuda
 
-El script crea los archivos JSON y selecciona medios. No copia ni publica archivos.
+Cada registro multimedia debe contener files.txt con una ruta relativa por línea.
+El script crea descriptores y publish.json; no copia archivos físicos.
 `);
 }
 
-if (options.help) {
-  printHelp();
-  process.exit(0);
-}
-
-// -----------------------------------------------------------------------------
-// 3. Utilidades de entrada y validación
-// -----------------------------------------------------------------------------
-
-const rl = createInterface({ input, output });
-
-/** Hace una pregunta y permite utilizar un valor predeterminado. */
 async function ask(question, defaultValue = "") {
   const suffix = defaultValue ? ` [${defaultValue}]` : "";
   const answer = (await rl.question(`${question}${suffix}: `)).trim();
   return answer || defaultValue;
 }
 
-/** Solicita un campo obligatorio hasta recibir un valor no vacío. */
 async function askRequired(question, defaultValue = "") {
   while (true) {
     const answer = await ask(question, defaultValue);
@@ -172,7 +165,16 @@ async function askRequired(question, defaultValue = "") {
   }
 }
 
-/** Comprueba fechas reales en formato YYYY-MM-DD. */
+async function askYesNo(question, defaultNo = true) {
+  const answer = (
+    await ask(
+      `${question} (${defaultNo ? "s/N" : "S/n"})`,
+      defaultNo ? "n" : "s",
+    )
+  ).toLowerCase();
+  return ["s", "si", "sí", "y", "yes"].includes(answer);
+}
+
 function isValidDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -181,7 +183,6 @@ function isValidDate(value) {
   );
 }
 
-/** Solicita una fecha válida; permite dejarla vacía si el campo es opcional. */
 async function askDate(question, defaultValue = "", optional = false) {
   while (true) {
     const answer = await ask(question, defaultValue);
@@ -191,7 +192,70 @@ async function askDate(question, defaultValue = "", optional = false) {
   }
 }
 
-/** Convierte un título en un slug sin tildes, espacios ni caracteres especiales. */
+/** Permite seleccionar uno o varios días de la semana. */
+async function askWeekdaySelection(defaultValue = "") {
+  console.log("\nDías disponibles:");
+
+  WEEKDAY_OPTIONS.forEach((day, index) => {
+    console.log(`  ${index + 1}. ${day.label}`);
+  });
+
+  let currentDefault = defaultValue;
+
+  while (true) {
+    const answer = await ask(
+      "Seleccioná los días (ej. 2,4 para martes y jueves)",
+      currentDefault,
+    );
+
+    const parts = answer.split(",").map((part) => part.trim());
+
+    if (parts.length === 0 || parts.some((part) => !/^\d+$/.test(part))) {
+      console.log("Ingresá números separados por comas.");
+      currentDefault = "";
+      continue;
+    }
+
+    const numbers = parts.map(Number);
+
+    if (
+      numbers.some((number) => number < 1 || number > WEEKDAY_OPTIONS.length)
+    ) {
+      console.log("Hay números fuera del rango permitido.");
+      currentDefault = "";
+      continue;
+    }
+
+    if (new Set(numbers).size !== numbers.length) {
+      console.log("No repitas días de la semana.");
+      currentDefault = "";
+      continue;
+    }
+
+    return numbers
+      .sort((a, b) => a - b)
+      .map((number) => WEEKDAY_OPTIONS[number - 1].value);
+  }
+}
+
+/** Solicita un horario opcional con formato HH:mm. */
+async function askOptionalTime(question, defaultValue = "") {
+  let currentDefault = defaultValue;
+
+  while (true) {
+    const answer = await ask(question, currentDefault);
+
+    if (!answer) return undefined;
+
+    if (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(answer)) {
+      return answer;
+    }
+
+    console.log("Usá el formato de 24 horas HH:mm, por ejemplo 16:30.");
+    currentDefault = "";
+  }
+}
+
 function slugify(value) {
   return value
     .normalize("NFD")
@@ -201,28 +265,27 @@ function slugify(value) {
     .replace(/^-+|-+$/g, "");
 }
 
-/** Normaliza una ruta relativa y rechaza rutas que puedan salir del directorio. */
-function validateRelativeFolder(folder) {
-  if (typeof folder !== "string" || !folder.trim()) {
+function toPosixPath(value) {
+  return value.split(path.sep).join("/");
+}
+
+function validateRelativeDirectory(value) {
+  if (typeof value !== "string" || !value.trim()) {
     throw new Error("La ruta de carpeta no puede estar vacía.");
   }
-
-  const normalized = folder.replaceAll("\\", "/");
+  const normalized = value.replaceAll("\\", "/");
   if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized)) {
     throw new Error("La ruta debe ser relativa.");
   }
-
   const segments = normalized.split("/");
   if (
     segments.some((segment) => !segment || segment === "." || segment === "..")
   ) {
     throw new Error("La ruta contiene segmentos no permitidos.");
   }
-
   return segments.join(path.sep);
 }
 
-/** Devuelve el tipo de medio a partir de su extensión. */
 function inferMediaType(filePath) {
   const extension = path.extname(filePath).toLowerCase();
   for (const [type, extensions] of Object.entries(MEDIA_EXTENSIONS)) {
@@ -231,37 +294,253 @@ function inferMediaType(filePath) {
   return null;
 }
 
-/** Convierte rutas del sistema a rutas relativas portables con '/'. */
-function toPosixPath(value) {
-  return value.split(path.sep).join("/");
-}
-
-// -----------------------------------------------------------------------------
-// 4. Selección del tipo y recopilación de datos descriptivos
-// -----------------------------------------------------------------------------
-
-/** Presenta el menú de tipos cuando no se indicó --type. */
-async function chooseContentType() {
-  while (true) {
-    console.log("\n¿Qué tipo de contenido querés crear?");
-    console.log("  1. Evento");
-    console.log("  2. Exposición");
-    console.log("  3. Elemento de colección");
-    const answer = await ask("Seleccioná 1, 2 o 3");
-    const selected = { 1: "event", 2: "exhibition", 3: "collection" }[answer];
-    if (selected) return selected;
-    console.log("Opción no válida.");
+async function pathExists(targetPath) {
+  try {
+    await lstat(targetPath);
+    return true;
+  } catch (error) {
+    if (error?.code === "ENOENT") return false;
+    throw error;
   }
 }
 
-/** Obtiene y valida los datos básicos según el tipo de contenido. */
-async function collectRecordData(type) {
+async function ensureRegularFile(filePath, context) {
+  let info;
+  try {
+    info = await lstat(filePath);
+  } catch (error) {
+    if (error?.code === "ENOENT")
+      throw new Error(`${context}: no se encontró '${filePath}'.`);
+    throw error;
+  }
+  if (info.isSymbolicLink() || !info.isFile()) {
+    throw new Error(
+      `${context}: '${filePath}' debe ser un archivo normal, no un enlace o directorio.`,
+    );
+  }
+}
+
+/** Busca carpetas de registros que contengan files.txt. */
+async function findSourceFolders(type) {
   const config = CONTENT_CONFIG[type];
-  const title = await askRequired("Título", options.title || "");
+  if (!config.mediaKey) return [];
+
+  const mediaRoot = path.join(ROOTS.media, config.mediaKey);
+  if (!(await pathExists(mediaRoot))) return [];
+
+  const matches = [];
+  async function walk(directory) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    const listFile = entries.find(
+      (entry) => entry.isFile() && entry.name === FILE_LIST_NAME,
+    );
+    if (listFile) {
+      matches.push(directory);
+      return;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      if (entry.isSymbolicLink()) continue;
+      await walk(path.join(directory, entry.name));
+    }
+  }
+
+  await walk(mediaRoot);
+  return matches.sort((a, b) =>
+    a.localeCompare(b, "es", { sensitivity: "base" }),
+  );
+}
+
+async function chooseSourceFolder(type) {
+  const config = CONTENT_CONFIG[type];
+  const mediaRoot = path.join(ROOTS.media, config.mediaKey);
+  let candidates;
+
+  if (options.folder) {
+    const relativeDirectory = validateRelativeDirectory(options.folder);
+    const selected = path.resolve(mediaRoot, relativeDirectory);
+    const relativeCheck = path.relative(mediaRoot, selected);
+    if (relativeCheck.startsWith("..") || path.isAbsolute(relativeCheck)) {
+      throw new Error("La carpeta indicada queda fuera de media-library.");
+    }
+    await ensureRegularFile(
+      path.join(selected, FILE_LIST_NAME),
+      "Lista de archivos",
+    );
+    candidates = [selected];
+  } else {
+    candidates = await findSourceFolders(type);
+  }
+
+  const available = [];
+  for (const directory of candidates) {
+    const relativeDirectory = toPosixPath(path.relative(mediaRoot, directory));
+    const contentDirectory = path.join(
+      ROOTS.content,
+      config.contentKey,
+      relativeDirectory,
+    );
+    const descriptorPath = path.join(contentDirectory, config.descriptor);
+    if (await pathExists(descriptorPath)) continue;
+    available.push({ directory, relativeDirectory });
+  }
+
+  if (available.length === 0) {
+    throw new Error(
+      `No se encontraron carpetas pendientes con ${FILE_LIST_NAME} en media-library/${config.mediaKey}. Revisá que el archivo exista y que el registro no esté creado ya en content/.`,
+    );
+  }
+
+  if (options.folder) return available[0];
+
+  console.log("\nCarpetas multimedia disponibles:");
+  available.forEach((item, index) => {
+    console.log(`  ${index + 1}. ${item.relativeDirectory}`);
+  });
+
+  if (available.length === 1) return available[0];
+
+  while (true) {
+    const answer = await ask("Seleccioná el número de la carpeta");
+    const number = Number(answer);
+    if (Number.isInteger(number) && number >= 1 && number <= available.length) {
+      return available[number - 1];
+    }
+    console.log("Selección no válida.");
+  }
+}
+
+/** Lee, valida y clasifica las rutas indicadas en files.txt. */
+async function readFileList(mediaDirectory, contentType) {
+  const listPath = path.join(mediaDirectory, FILE_LIST_NAME);
+  await ensureRegularFile(listPath, "Lista de archivos");
+  const raw = await readFile(listPath, "utf8");
+  const lines = raw.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const files = [];
+  const seen = new Set();
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const originalLine = lines[index].trim();
+    if (!originalLine || originalLine.startsWith("#")) continue;
+
+    const relativeFile = originalLine.replaceAll("\\", "/");
+    const segments = relativeFile.split("/");
+    if (
+      relativeFile.startsWith("/") ||
+      /^[a-zA-Z]:/.test(relativeFile) ||
+      segments.some(
+        (segment) => !segment || segment === "." || segment === "..",
+      )
+    ) {
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: ruta no válida '${originalLine}'.`,
+      );
+    }
+
+    const topFolder = segments[0];
+    if (!MEDIA_FOLDERS.includes(topFolder)) {
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: '${originalLine}' debe estar dentro de ${MEDIA_FOLDERS.join(", ")} .`,
+      );
+    }
+
+    if (seen.has(relativeFile)) {
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: '${relativeFile}' está repetido.`,
+      );
+    }
+    seen.add(relativeFile);
+
+    const type = inferMediaType(relativeFile);
+    if (!type) {
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: extensión no admitida en '${relativeFile}'.`,
+      );
+    }
+    if (topFolder === "cover" && type !== "image") {
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: cover/ solo puede contener imágenes.`,
+      );
+    }
+
+    const fullPath = path.resolve(mediaDirectory, ...segments);
+    const relativeCheck = path.relative(mediaDirectory, fullPath);
+    if (relativeCheck.startsWith("..") || path.isAbsolute(relativeCheck)) {
+      throw new Error(
+        `${FILE_LIST_NAME}, línea ${index + 1}: la ruta sale de la carpeta del registro.`,
+      );
+    }
+    await ensureRegularFile(fullPath, `${FILE_LIST_NAME}, línea ${index + 1}`);
+
+    files.push({
+      file: relativeFile,
+      type,
+      role: topFolder === "cover" ? "cover" : undefined,
+    });
+  }
+
+  if (files.length === 0) {
+    throw new Error(`${FILE_LIST_NAME} no contiene rutas de archivos válidas.`);
+  }
+
+  const coverCount = files.filter((file) => file.role === "cover").length;
+  if (coverCount > 1) {
+    throw new Error(
+      `${FILE_LIST_NAME}: solo se admite una imagen dentro de cover/.`,
+    );
+  }
+
+  return files;
+}
+
+function defaultAlt(type) {
+  const labels = {
+    event: "del evento",
+    exhibition: "de la exposición",
+    "collection-item": "de la colección",
+  };
+  const context = labels[type] ?? "del contenido";
+  return `Imagen ${context}`;
+}
+
+function createManifestAsset(file, type) {
+  const asset = { file: file.file, type: file.type };
+  if (file.role) asset.role = file.role;
+  if (file.type === "image") {
+    asset.alt =
+      file.role === "cover"
+        ? `Portada ${defaultAlt(type).replace(/^Imagen /, "")}`
+        : defaultAlt(type);
+  }
+  if (file.type === "document") {
+    asset.fileName = path.posix.basename(file.file);
+  }
+  return asset;
+}
+
+function ensureImageAltDefaults(assets, type) {
+  let updated = false;
+  for (const asset of assets) {
+    if (asset.type !== "image") continue;
+    if (typeof asset.alt !== "string" || !asset.alt.trim()) {
+      asset.alt = defaultAlt(type);
+      updated = true;
+    }
+  }
+  return updated;
+}
+
+async function collectRecordData(type, relativeDirectory = "") {
+  const config = CONTENT_CONFIG[type];
+  const folderName = relativeDirectory ? path.basename(relativeDirectory) : "";
+  const suggestedTitle = folderName
+    .replace(/^\d{4}-\d{2}-\d{2}-/, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const title = await askRequired("Título", options.title || suggestedTitle);
   const description = await ask("Descripción", "");
-  const id = `${config.idPrefix}_${randomUUID()}`;
   const data = {
-    id,
+    id: `${config.idPrefix}_${randomUUID()}`,
     slug: slugify(title),
     title,
     description,
@@ -269,20 +548,84 @@ async function collectRecordData(type) {
   };
 
   if (type === "event") {
-    const date = options.date
-      ? await askDate("Fecha del evento", options.date)
-      : await askDate("Fecha del evento (YYYY-MM-DD)");
-    const endDate = options["end-date"]
-      ? await askDate("Fecha de finalización", options["end-date"])
-      : await askDate(
-          "Fecha de finalización (opcional, Enter para omitir)",
-          "",
-          true,
-        );
-    const location = await ask("Ubicación", "Museo Tito Pomponi");
+    const folderDate = folderName.match(/^(\d{4}-\d{2}-\d{2})-/)?.[1] ?? "";
+
+    const dateDefault =
+      options.date || (isValidDate(folderDate) ? folderDate : "");
+
+    const isRecurring = await askYesNo(
+      "¿Es una actividad recurrente semanal?",
+      true,
+    );
+
+    if (isRecurring && options["end-date"]) {
+      throw new Error(
+        "Para una actividad recurrente utilizá --recurrence-until en lugar de --end-date.",
+      );
+    }
+
+    const date = await askDate(
+      isRecurring
+        ? "Fecha de inicio de la actividad (YYYY-MM-DD)"
+        : "Fecha del evento (YYYY-MM-DD)",
+      dateDefault,
+    );
 
     data.date = date;
-    if (endDate) data.endDate = endDate;
+
+    if (isRecurring) {
+      const daysOfWeek = await askWeekdaySelection(options.days || "");
+
+      let untilDefault = options["recurrence-until"] || "";
+      let until;
+
+      while (true) {
+        until = await askDate(
+          "Fecha de finalización de la actividad (opcional, Enter para omitir)",
+          untilDefault,
+          true,
+        );
+
+        if (!until || until >= date) break;
+
+        console.log(
+          "La fecha de finalización no puede ser anterior a la fecha de inicio.",
+        );
+
+        untilDefault = "";
+      }
+
+      data.recurrence = {
+        frequency: "weekly",
+        daysOfWeek,
+        ...(until ? { until } : {}),
+      };
+    } else {
+      const endDate = options["end-date"]
+        ? await askDate("Fecha de finalización", options["end-date"])
+        : await askDate(
+            "Fecha de finalización (opcional, Enter para omitir)",
+            "",
+            true,
+          );
+
+      if (endDate) data.endDate = endDate;
+    }
+
+    const startTime = await askOptionalTime(
+      "Hora de inicio (opcional, HH:mm)",
+      options["start-time"] || "",
+    );
+
+    const endTime = await askOptionalTime(
+      "Hora de finalización (opcional, HH:mm)",
+      options["end-time"] || "",
+    );
+
+    const location = await ask("Ubicación", "Museo Tito Pomponi");
+
+    if (startTime) data.startTime = startTime;
+    if (endTime) data.endTime = endTime;
     if (location) data.location = location;
     if (options.code) data.code = options.code;
   }
@@ -299,379 +642,392 @@ async function collectRecordData(type) {
           true,
         );
     const location = await ask("Ubicación", "Museo Tito Pomponi");
-
     data.startDate = startDate;
     if (endDate) data.endDate = endDate;
     if (location) data.location = location;
     if (options.code) data.code = options.code;
   }
 
-  if (type === "collection") {
+  if (type === "collection-item") {
     let itemType = options["item-type"];
-    if (!COLLECTION_ITEM_TYPES.includes(itemType)) {
+    while (!COLLECTION_ITEM_TYPES.includes(itemType)) {
       console.log(`\nTipos disponibles: ${COLLECTION_ITEM_TYPES.join(", ")}`);
-      while (!COLLECTION_ITEM_TYPES.includes(itemType)) {
-        itemType = await askRequired("Tipo de elemento");
-        if (!COLLECTION_ITEM_TYPES.includes(itemType)) {
-          console.log("Tipo no válido. Elegí uno de los tipos indicados.");
-        }
+      itemType = await askRequired("Tipo de elemento");
+      if (!COLLECTION_ITEM_TYPES.includes(itemType)) {
+        console.log("Tipo no válido. Elegí uno de los tipos indicados.");
       }
     }
-
     const category = await askRequired("Categoría", options.category || "");
     const date = options.date
-      ? await askDate("Fecha o año del elemento", options.date)
+      ? await askDate("Fecha del elemento (YYYY-MM-DD)", options.date)
       : await askDate("Fecha del elemento (opcional, YYYY-MM-DD)", "", true);
-    const code =
-      options.code || (await ask("Código de inventario (opcional)", ""));
-
     data.type = itemType;
     data.category = category;
-    // CollectionItem requiere un code en el tipo TypeScript actual.
-    data.code = code || `COL-${randomUUID().slice(0, 8).toUpperCase()}`;
+    if (options.code) data.code = options.code;
     if (date) data.date = date;
+  }
+
+  if (type === "collection" && options.code) {
+    data.code = options.code;
   }
 
   return data;
 }
 
-// -----------------------------------------------------------------------------
-// 5. Creación de rutas y estructura multimedia
-// -----------------------------------------------------------------------------
-
-/** Determina la ruta compartida debajo de content/ y media-library/. */
-function buildRelativeDirectory(type, data, customFolder) {
-  if (customFolder) return validateRelativeFolder(customFolder);
-
-  const titleSlug = slugify(data.title);
-
-  if (type === "event") {
-    const year = data.date.slice(0, 4);
-    return path.join(year, `${data.date}-${titleSlug}`);
-  }
-
-  if (type === "exhibition") {
-    const year = data.startDate.slice(0, 4);
-    return path.join(year, titleSlug);
-  }
-
-  return data.code ? `${slugify(data.code)}-${titleSlug}` : titleSlug;
-}
-
-/** Crea los directorios estándar sin borrar ni modificar archivos existentes. */
-async function createMediaDirectories(mediaDirectory) {
-  for (const folder of MEDIA_FOLDERS) {
-    await mkdir(path.join(mediaDirectory, folder), { recursive: true });
-  }
-}
-
-/** Comprueba si una ruta existe. */
-async function exists(filePath) {
-  try {
-    await lstat(filePath);
-    return true;
-  } catch (error) {
-    if (error?.code === "ENOENT") return false;
-    throw error;
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 6. Exploración y selección numerada de archivos multimedia
-// -----------------------------------------------------------------------------
-
-/**
- * Escanea exclusivamente cover/, images/, videos/, audio/ y documents/.
- * No sigue enlaces simbólicos y omite extensiones desconocidas.
- */
-async function scanMediaFiles(mediaDirectory) {
-  const files = [];
-
-  async function walk(directory, rootFolder) {
-    let entries;
-    try {
-      entries = await readdir(directory, { withFileTypes: true });
-    } catch (error) {
-      if (error?.code === "ENOENT") return;
-      throw error;
-    }
-
-    entries.sort((a, b) =>
-      a.name.localeCompare(b.name, "es", { sensitivity: "base" }),
-    );
-
-    for (const entry of entries) {
-      if (entry.name.startsWith(".")) continue;
-      const fullPath = path.join(directory, entry.name);
-
-      if (entry.isSymbolicLink()) continue;
-      if (entry.isDirectory()) {
-        await walk(fullPath, rootFolder);
-        continue;
-      }
-      if (!entry.isFile()) continue;
-
-      const relativeFile = toPosixPath(path.relative(mediaDirectory, fullPath));
-      const type = inferMediaType(relativeFile);
-      if (!type) continue;
-
-      files.push({
-        file: relativeFile,
-        type,
-        folder: rootFolder,
-        fullPath,
-      });
-    }
-  }
-
-  for (const folder of MEDIA_FOLDERS) {
-    await walk(path.join(mediaDirectory, folder), folder);
-  }
-
-  files.sort((a, b) =>
-    a.file.localeCompare(b.file, "es", { sensitivity: "base" }),
-  );
-  return files;
-}
-
-/** Imprime un listado numerado y legible de los archivos detectados. */
-function displayMediaFiles(files) {
-  console.log("\nArchivos multimedia encontrados:");
-
-  if (files.length === 0) {
-    console.log("  No se encontraron archivos con extensiones admitidas.");
-    return;
-  }
-
-  files.forEach((file, index) => {
-    const label = file.type.toUpperCase().padEnd(8, " ");
-    console.log(
-      `  ${String(index + 1).padStart(3, " ")}. [${label}] ${file.file}`,
-    );
-  });
-}
-
-/**
- * Interpreta selecciones como "1,2,5", "1-4,8" o "all".
- * Devuelve índices únicos, ordenados y basados en cero.
- */
-function parseSelection(value, total) {
-  const inputValue = value.trim().toLowerCase();
-  if (inputValue === "all" || inputValue === "todos") {
-    return Array.from({ length: total }, (_, index) => index);
-  }
-  if (!inputValue) return [];
-
-  const selected = new Set();
-  for (const part of inputValue.split(",").map((item) => item.trim())) {
-    if (/^\d+$/.test(part)) {
-      const number = Number(part);
-      if (number < 1 || number > total)
-        throw new Error(`El número ${number} está fuera del listado.`);
-      selected.add(number - 1);
-      continue;
-    }
-
-    const range = part.match(/^(\d+)\s*-\s*(\d+)$/);
-    if (range) {
-      const start = Number(range[1]);
-      const end = Number(range[2]);
-      if (start < 1 || end > total || start > end) {
-        throw new Error(`El rango '${part}' no es válido.`);
-      }
-      for (let number = start; number <= end; number += 1)
-        selected.add(number - 1);
-      continue;
-    }
-
-    throw new Error(`Selección no válida: '${part}'.`);
-  }
-
-  return [...selected].sort((a, b) => a - b);
-}
-
-/** Repite la pregunta hasta obtener una selección correcta. */
-async function chooseFiles(files) {
-  if (files.length === 0) return [];
-
-  while (true) {
-    const answer = await ask(
-      "Números a incorporar (ej. 1,2,5-8; 'all' para todos; Enter para ninguno)",
-    );
-    try {
-      return parseSelection(answer, files.length).map((index) => files[index]);
-    } catch (error) {
-      console.log(`Selección inválida: ${error.message}`);
-    }
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 7. Construcción de publish.json y metadatos opcionales
-// -----------------------------------------------------------------------------
-
-/** Crea una entrada compatible con el formato que consume sync-content.mjs. */
-function createManifestAsset(file) {
-  const asset = {
-    file: file.file,
-    type: file.type,
-  };
-
-  if (file.folder === "cover") asset.role = "cover";
-  if (file.type === "image") {
-    asset.alt = "";
-    asset.caption = "";
-  } else {
-    asset.caption = "";
-  }
-  if (file.type === "audio" || file.type === "document") asset.title = "";
-
-  return asset;
-}
-
-/** Permite completar los metadatos ahora o dejarlos para manage-metadata.mjs. */
-async function completeMetadataNow(assets) {
-  const answer = (
-    await ask("¿Querés completar los metadatos ahora? (s/N)", "n")
-  ).toLowerCase();
-  if (!["s", "si", "sí", "y", "yes"].includes(answer)) return;
-
-  for (const asset of assets) {
-    console.log(`\n${asset.file} (${asset.type})`);
-
-    if (asset.type === "image") {
-      asset.alt = await askRequired("Descripción alternativa (alt)");
-      const caption = await ask("Leyenda (opcional)", "");
-      if (caption) asset.caption = caption;
-    } else {
-      if (asset.type === "audio" || asset.type === "document") {
-        const title = await ask("Título (opcional)", "");
-        if (title) asset.title = title;
-      }
-      const caption = await ask("Descripción o leyenda (opcional)", "");
-      if (caption) asset.caption = caption;
-    }
-  }
-}
-
-/** Garantiza que el manifiesto no tenga más de una portada. */
-function validateCoverSelection(assets) {
-  const covers = assets.filter((asset) => asset.role === "cover");
-  if (covers.length > 1) {
-    throw new Error(
-      "Seleccionaste más de un archivo dentro de cover/. El sincronizador admite una sola portada por registro.",
-    );
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 8. Escritura segura de los archivos JSON
-// -----------------------------------------------------------------------------
-
-/** Escribe un JSON nuevo sin sobrescribir un archivo que ya exista. */
-async function createJsonFile(filePath, data) {
+async function createJsonFile(filePath, value) {
   await mkdir(path.dirname(filePath), { recursive: true });
-  await writeFile(filePath, `${JSON.stringify(data, null, 2)}\n`, {
+  await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, {
     encoding: "utf8",
     flag: "wx",
   });
 }
 
-// -----------------------------------------------------------------------------
-// 9. Flujo principal
-// -----------------------------------------------------------------------------
+async function chooseContentType() {
+  console.log("\n¿Qué tipo de contenido querés crear?");
+  console.log("  1. Evento");
+  console.log("  2. Exposición");
+  console.log("  3. Elemento de colección");
+  console.log("  4. Colección");
+  while (true) {
+    const answer = await ask("Seleccioná 1, 2, 3 o 4");
+    const type = {
+      1: "event",
+      2: "exhibition",
+      3: "collection-item",
+      4: "collection",
+    }[answer];
+    if (type) return type;
+    console.log("Opción no válida.");
+  }
+}
+
+function launchMetadataManager(type, relativeDirectory) {
+  const managerPath = path.join(SCRIPT_DIR, "manage-metadata.mjs");
+  const args = [managerPath, "--type", type, "--folder", relativeDirectory];
+  const result = spawnSync(process.execPath, args, {
+    cwd: PROJECT_ROOT,
+    stdio: "inherit",
+  });
+  if (result.error)
+    throw new Error(
+      `No se pudo ejecutar manage-metadata.mjs: ${result.error.message}`,
+    );
+  if (result.status !== 0) {
+    console.log(
+      `manage-metadata.mjs finalizó con código ${result.status ?? "desconocido"}.`,
+    );
+  }
+}
+
+async function findCollectionFolders() {
+  const mediaRoot = path.join(ROOTS.media, "collections");
+  if (!(await pathExists(mediaRoot))) return [];
+  const entries = await readdir(mediaRoot, { withFileTypes: true });
+  const folders = [];
+
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+    const directory = path.join(mediaRoot, entry.name);
+    const relativeDirectory = entry.name;
+    const collectionDescriptor = path.join(
+      ROOTS.content,
+      "collections",
+      relativeDirectory,
+      "collection.json",
+    );
+    if (await pathExists(collectionDescriptor)) continue;
+
+    // Una carpeta se considera colección si contiene al menos un elemento
+    // individual debajo, reconocido por su files.txt.
+    const hasItemList = await directoryContainsFileList(directory);
+    if (hasItemList) folders.push({ directory, relativeDirectory });
+  }
+
+  return folders.sort((a, b) =>
+    a.relativeDirectory.localeCompare(b.relativeDirectory, "es", {
+      sensitivity: "base",
+    }),
+  );
+}
+
+async function directoryContainsFileList(rootDirectory) {
+  async function walk(directory) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    if (
+      entries.some((entry) => entry.isFile() && entry.name === FILE_LIST_NAME)
+    )
+      return true;
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      if (entry.isSymbolicLink()) continue;
+      if (await walk(path.join(directory, entry.name))) return true;
+    }
+    return false;
+  }
+  return walk(rootDirectory);
+}
+
+async function chooseCollectionFolder() {
+  const mediaRoot = path.join(ROOTS.media, "collections");
+  let folders;
+  if (options.folder) {
+    const relativeDirectory = validateRelativeDirectory(options.folder);
+    const directory = path.resolve(mediaRoot, relativeDirectory);
+    const relativeCheck = path.relative(mediaRoot, directory);
+    if (relativeCheck.startsWith("..") || path.isAbsolute(relativeCheck)) {
+      throw new Error(
+        "La carpeta indicada queda fuera de media-library/collections.",
+      );
+    }
+    if (
+      !(await pathExists(directory)) ||
+      !(await directoryContainsFileList(directory))
+    ) {
+      throw new Error(
+        `No se encontraron archivos files.txt dentro de media-library/collections/${relativeDirectory}.`,
+      );
+    }
+    folders = [
+      { directory, relativeDirectory: toPosixPath(relativeDirectory) },
+    ];
+  } else {
+    folders = await findCollectionFolders();
+  }
+
+  if (folders.length === 0) {
+    throw new Error(
+      "No se encontraron carpetas de colección pendientes en media-library/collections.",
+    );
+  }
+  if (options.folder) return folders[0];
+
+  console.log("\nCarpetas de colecciones disponibles:");
+  folders.forEach((folder, index) =>
+    console.log(`  ${index + 1}. ${folder.relativeDirectory}`),
+  );
+  if (folders.length === 1) return folders[0];
+
+  while (true) {
+    const answer = await ask("Seleccioná el número de la colección");
+    const number = Number(answer);
+    if (Number.isInteger(number) && number >= 1 && number <= folders.length) {
+      return folders[number - 1];
+    }
+    console.log("Selección no válida.");
+  }
+}
+
+async function findCollectionItems(relativeDirectory) {
+  const itemRoot = path.join(
+    ROOTS.content,
+    "collection-items",
+    relativeDirectory,
+  );
+  if (!(await pathExists(itemRoot))) return [];
+  const items = [];
+
+  async function walk(directory) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    const descriptor = entries.find(
+      (entry) => entry.isFile() && entry.name === "collection-item.json",
+    );
+    if (descriptor) {
+      const descriptorPath = path.join(directory, descriptor.name);
+      const data = JSON.parse(await readFile(descriptorPath, "utf8"));
+      if (typeof data.id === "string" && data.id.trim()) {
+        items.push({
+          id: data.id,
+          title: data.title ?? data.id,
+          publicationStatus: data.publicationStatus,
+        });
+      }
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      await walk(path.join(directory, entry.name));
+    }
+  }
+
+  await walk(itemRoot);
+  return items.sort((a, b) =>
+    a.title.localeCompare(b.title, "es", { sensitivity: "base" }),
+  );
+}
+
+async function createCollectionRecord(type) {
+  const config = CONTENT_CONFIG[type];
+  const source = await chooseCollectionFolder();
+  const data = await collectRecordData(type, source.relativeDirectory);
+  const items = await findCollectionItems(source.relativeDirectory);
+
+  if (items.length === 0) {
+    throw new Error(
+      `No se encontraron CollectionItem en content/collection-items/${source.relativeDirectory}. Primero creá los elementos individuales.`,
+    );
+  }
+
+  data.itemIds = items.map((item) => item.id);
+  console.log("\nElementos individuales asociados a esta colección:");
+  items.forEach((item, index) => {
+    console.log(`  ${index + 1}. ${item.title} [${item.id}]`);
+  });
+
+  const coverAnswer = await ask(
+    "Número del elemento que se usará como portada (Enter para omitir)",
+    "",
+  );
+  if (coverAnswer) {
+    const coverIndex = Number(coverAnswer);
+    if (
+      !Number.isInteger(coverIndex) ||
+      coverIndex < 1 ||
+      coverIndex > items.length
+    ) {
+      throw new Error(
+        "El número de portada no corresponde a un elemento de la lista.",
+      );
+    }
+    data.coverItemId = items[coverIndex - 1].id;
+  }
+
+  const contentDirectory = path.join(
+    ROOTS.content,
+    config.contentKey,
+    source.relativeDirectory,
+  );
+  const descriptorPath = path.join(contentDirectory, config.descriptor);
+  if (await pathExists(descriptorPath)) {
+    throw new Error(
+      `Ya existe ${path.relative(PROJECT_ROOT, descriptorPath)}. No se sobrescribió.`,
+    );
+  }
+
+  await createJsonFile(descriptorPath, data);
+  await logger.success("Colección creada", {
+    type,
+    directory: source.relativeDirectory,
+    descriptor: path.relative(PROJECT_ROOT, descriptorPath),
+    associatedItems: items.length,
+  });
+  console.log("\nColección creada correctamente.");
+  console.log(`Descriptor: ${path.relative(PROJECT_ROOT, descriptorPath)}`);
+  console.log(`Elementos asociados: ${items.length}`);
+  console.log(
+    "Los archivos multimedia siguen perteneciendo a cada CollectionItem.",
+  );
+}
+async function createMediaRecord(type) {
+  const config = CONTENT_CONFIG[type];
+  const source = await chooseSourceFolder(type);
+  const data = await collectRecordData(type, source.relativeDirectory);
+  const contentDirectory = path.join(
+    ROOTS.content,
+    config.contentKey,
+    source.relativeDirectory,
+  );
+  const descriptorPath = path.join(contentDirectory, config.descriptor);
+  const manifestPath = path.join(source.directory, "publish.json");
+
+  if (await pathExists(descriptorPath)) {
+    throw new Error(
+      `Ya existe ${path.relative(PROJECT_ROOT, descriptorPath)}. No se sobrescribió.`,
+    );
+  }
+  if (await pathExists(manifestPath)) {
+    throw new Error(
+      `Ya existe ${path.relative(PROJECT_ROOT, manifestPath)}. No se sobrescribió.`,
+    );
+  }
+
+  const files = await readFileList(source.directory, type);
+  const assets = files.map((file) => createManifestAsset(file, type));
+  ensureImageAltDefaults(assets, type);
+
+  await createJsonFile(descriptorPath, data);
+  try {
+    await createJsonFile(manifestPath, { version: 1, assets });
+  } catch (error) {
+    throw new Error(
+      `Se creó ${path.relative(PROJECT_ROOT, descriptorPath)}, pero no se pudo crear publish.json: ${error.message}`,
+    );
+  }
+
+  await logger.success("Contenido y manifiesto creados", {
+    type,
+    directory: source.relativeDirectory,
+    descriptor: path.relative(PROJECT_ROOT, descriptorPath),
+    manifest: path.relative(PROJECT_ROOT, manifestPath),
+    assetCount: assets.length,
+  });
+
+  console.log("\nContenido creado correctamente.");
+  console.log(`Descriptor: ${path.relative(PROJECT_ROOT, descriptorPath)}`);
+  console.log(`Manifiesto: ${path.relative(PROJECT_ROOT, manifestPath)}`);
+  console.log(
+    `Carpeta multimedia: ${path.relative(PROJECT_ROOT, source.directory)}`,
+  );
+  console.log(`Archivos incluidos desde files.txt: ${assets.length}`);
+  console.log(
+    "alt de imágenes: verificado y completado con valores predeterminados cuando faltaba.",
+  );
+  console.log("Estado inicial: draft.");
+
+  const runMetadata = await askYesNo(
+    "¿Querés completar ahora los metadatos personalizados?",
+    true,
+  );
+  if (!runMetadata) {
+    await logger.info("Carga de metadatos pospuesta", {
+      type,
+      directory: source.relativeDirectory,
+    });
+    console.log(
+      "\nCreación finalizada. La metadata puede completarse más adelante con content:metadata.",
+    );
+    return;
+  }
+
+  // Se cierra readline antes de transferir stdin/stdout al proceso hijo.
+  rl.close();
+  await logger.info("Se solicitó iniciar el administrador de metadatos", {
+    type,
+    directory: source.relativeDirectory,
+  });
+  console.log("\nIniciando manage-metadata.mjs...\n");
+  launchMetadataManager(type, source.relativeDirectory);
+}
 
 async function main() {
   try {
-    let type = options.type;
-    if (!type) type = await chooseContentType();
+    if (options.help) {
+      printHelp();
+      return;
+    }
+
+    const type = options.type || (await chooseContentType());
     if (!Object.hasOwn(CONTENT_CONFIG, type)) {
-      throw new Error("Tipo desconocido. Usá event, exhibition o collection.");
-    }
-
-    const config = CONTENT_CONFIG[type];
-    console.log(
-      `\nMuseo Tito Pomponi — creación de ${config.label.toLowerCase()}`,
-    );
-
-    const data = await collectRecordData(type);
-    const relativeDirectory = buildRelativeDirectory(
-      type,
-      data,
-      options.folder,
-    );
-    const contentDirectory = path.join(
-      ROOTS.content,
-      config.plural,
-      relativeDirectory,
-    );
-    const mediaDirectory = path.join(
-      ROOTS.media,
-      config.plural,
-      relativeDirectory,
-    );
-    const descriptorPath = path.join(contentDirectory, config.descriptor);
-    const manifestPath = path.join(mediaDirectory, "publish.json");
-
-    // Verificar ambos JSON antes de crear directorios o escribir contenido.
-    if (await exists(descriptorPath)) {
       throw new Error(
-        `Ya existe ${path.relative(PROJECT_ROOT, descriptorPath)}. No se sobrescribió.`,
-      );
-    }
-    if (await exists(manifestPath)) {
-      throw new Error(
-        `Ya existe ${path.relative(PROJECT_ROOT, manifestPath)}. No se sobrescribió.`,
+        "Tipo desconocido. Usá event, exhibition, collection-item o collection.",
       );
     }
 
-    // La carpeta multimedia puede existir previamente: por ejemplo, para
-    // incorporar al sistema un evento cuyas fotografías ya fueron copiadas.
-    await mkdir(contentDirectory, { recursive: true });
-    await createMediaDirectories(mediaDirectory);
+    await logger.info("Tipo de contenido seleccionado", { type });
 
-    const files = await scanMediaFiles(mediaDirectory);
-    displayMediaFiles(files);
-    const selectedFiles = await chooseFiles(files);
-    const assets = selectedFiles.map(createManifestAsset);
+    console.log(
+      `\nMuseo Tito Pomponi — creación de ${CONTENT_CONFIG[type].label.toLowerCase()}`,
+    );
 
-    validateCoverSelection(assets);
-    await completeMetadataNow(assets);
-
-    const manifest = {
-      version: 1,
-      assets,
-    };
-
-    // event.json / exhibition.json / collection.json y publish.json se crean
-    // sin sobrescribir archivos existentes.
-    await createJsonFile(descriptorPath, data);
-    try {
-      await createJsonFile(manifestPath, manifest);
-    } catch (error) {
-      // Si falla la creación del manifiesto, no borramos el descriptor creado:
-      // informamos claramente para que pueda completarse manualmente.
-      throw new Error(
-        `Se creó ${path.relative(PROJECT_ROOT, descriptorPath)}, pero no se pudo crear publish.json: ${error.message}`,
-      );
+    if (type === "collection") {
+      await createCollectionRecord(type);
+    } else {
+      await createMediaRecord(type);
     }
-
-    console.log("\nContenido creado correctamente.");
-    console.log(`Descriptor: ${path.relative(PROJECT_ROOT, descriptorPath)}`);
-    console.log(`Manifiesto: ${path.relative(PROJECT_ROOT, manifestPath)}`);
-    console.log(`Archivos seleccionados: ${assets.length}`);
-    console.log(
-      "Estado inicial: draft (no se publicará hasta cambiar publicationStatus a 'published').",
-    );
-    console.log(
-      "Próximo paso: revisar los JSON y ejecutar content:sync -- --dry-run.",
-    );
   } finally {
     rl.close();
   }
 }
 
-main().catch((error) => {
+runWithLogging(logger, main).catch((error) => {
   console.error(`\nError: ${error.message}`);
   process.exitCode = 1;
 });

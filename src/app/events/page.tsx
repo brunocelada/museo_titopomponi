@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import SectionTitle from "@/components/ui/SectionTitle";
 import EventCard from "@/components/events/EventCard";
+import EventsCarousel from "@/components/events/EventsCarousel";
 import { events } from "@/data/events";
 
 export const metadata: Metadata = {
@@ -36,19 +37,19 @@ export default function EventsPage() {
         </div>
       </section>
 
-      {/* Upcoming events */}
+      {/* Highlighted events */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <SectionTitle
-          title="Próximas actividades"
+          title={
+            upcomingEvents.length > 1
+              ? "Eventos destacados"
+              : "Próximas actividades"
+          }
           description="Conocé los próximos encuentros y actividades programados en el museo."
         />
 
         {upcomingEvents.length > 0 ? (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {upcomingEvents.map((event) => (
-              <EventCard key={event.id} event={event} />
-            ))}
-          </div>
+          <EventsCarousel events={upcomingEvents} />
         ) : (
           <div className="rounded-lg border border-border bg-surface px-6 py-12 text-center">
             <h3 className="text-lg font-semibold text-tertiary">
