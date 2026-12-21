@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays } from "lucide-react";
 
-import type { Event } from "@/types/event";
+import type { Event, EventWeekday } from "@/types/event";
 
 interface EventsCarouselProps {
   events: Event[];
@@ -35,12 +34,59 @@ function formatDate(date: string): string {
   }).format(parsedDate);
 }
 
+const WEEKDAY_ORDER: EventWeekday[] = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+];
+
+const WEEKDAY_LABELS: Record<EventWeekday, string> = {
+  monday: "lunes",
+  tuesday: "martes",
+  wednesday: "miércoles",
+  thursday: "jueves",
+  friday: "viernes",
+  saturday: "sábados",
+  sunday: "domingos",
+};
+
+function formatWeekdays(days: EventWeekday[]): string {
+  const labels = WEEKDAY_ORDER.filter((day) => days.includes(day)).map(
+    (day) => WEEKDAY_LABELS[day],
+  );
+
+  if (labels.length === 0) return "días seleccionados";
+  if (labels.length === 1) return labels[0];
+
+  return `${labels.slice(0, -1).join(", ")} y ${labels[labels.length - 1]}`;
+}
+
 function getDateLabel(event: Event): string {
+  if (event.recurrence) {
+    return `Todos los ${formatWeekdays(event.recurrence.daysOfWeek)}`;
+  }
+
   if (event.endDate && event.endDate !== event.date) {
     return `${formatDate(event.date)} — ${formatDate(event.endDate)}`;
   }
 
   return formatDate(event.date);
+}
+
+function getRecurrencePeriodLabel(event: Event): string | undefined {
+  if (!event.recurrence) return undefined;
+
+  const start = `Desde ${formatDate(event.date)}`;
+
+  if (event.recurrence.until) {
+    return `${start} · Hasta ${formatDate(event.recurrence.until)}`;
+  }
+
+  return `${start} · Actividad permanente`;
 }
 
 export default function EventsCarousel({ events }: EventsCarouselProps) {
@@ -50,9 +96,7 @@ export default function EventsCarousel({ events }: EventsCarouselProps) {
 
   // Respect the user's motion preference.
   useEffect(() => {
-    const mediaQuery = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    );
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const updatePreference = () => {
       setPrefersReducedMotion(mediaQuery.matches);
@@ -113,9 +157,17 @@ export default function EventsCarousel({ events }: EventsCarouselProps) {
         {/* Event information */}
         <div className="absolute inset-x-0 bottom-0 z-10 p-6 text-white sm:p-10 lg:p-12">
           <div className="mx-auto max-w-7xl space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white backdrop-blur">
-              <CalendarDays size={14} />
-              <span>{getDateLabel(activeEvent)}</span>
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white backdrop-blur">
+                <CalendarDays size={14} />
+                <span>{getDateLabel(activeEvent)}</span>
+              </div>
+
+              {activeEvent.recurrence && (
+                <p className="text-xs text-white/75">
+                  {getRecurrencePeriodLabel(activeEvent)}
+                </p>
+              )}
             </div>
 
             <div className="max-w-3xl space-y-3">

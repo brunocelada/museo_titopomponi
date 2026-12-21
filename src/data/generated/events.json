@@ -1,1 +1,852 @@
-[]
+[
+  {
+    "id": "evt_09d10452-d33f-44cd-a166-73f0028649ac",
+    "slug": "navidad-en-el-museo",
+    "title": "Navidad En El Museo",
+    "description": "Actividades para niños para festejar la navidad en el Museo Tito Pomponi. Los niños escribieron sus deseos y regalos para esta navidad y los enviaron en un buzón gigante. Armaron un arbol de madera y rulemanes. Armaron arbolitos pequeños de madera e hilo, con la forma a partir de clavos.",
+    "publicationStatus": "published",
+    "date": "2026-12-08",
+    "endDate": "2026-12-08",
+    "location": "Museo Tito Pomponi",
+    "coverImage": {
+      "id": "med_02760365cffffc93",
+      "type": "image",
+      "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/cover/flyer.jpeg",
+      "alt": "Portada del evento"
+    },
+    "media": [
+      {
+        "id": "med_2e73a7b205371660",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_133631020.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_cef283a92b9ce42b",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_133852989.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_520d11dbfe78d7ff",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_134830725.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_684190294783d7f4",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_140300102.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_1b4ffef2af4d553b",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_140434031.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_836ee4659fba797a",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_140509846.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_0871bba2f4d5c66e",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_141353752.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_6e33152cabfb5ff1",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_141358507.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_d25bc7ac63a91e76",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_142354687.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_8c1ed138b808f964",
+        "type": "image",
+        "src": "/media/events/2026/2026-12-08-navidad-en-el-museo/images/PXL_20261208_142402160.jpg",
+        "alt": "Imagen del evento"
+      }
+    ],
+    "status": "past"
+  },
+  {
+    "id": "evt_0053bb7d-5283-46a3-8cf2-6ab72bb85e87",
+    "slug": "laboratorio-de-accidentes",
+    "title": "Laboratorio De Accidentes",
+    "description": "Una experiencia científico-artística para los niños en el museo.",
+    "publicationStatus": "published",
+    "date": "2026-07-23",
+    "location": "Comedor",
+    "coverImage": {
+      "id": "med_9a07741fe5d9ef5f",
+      "type": "image",
+      "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/cover/cover.jpg",
+      "alt": "Portada del evento"
+    },
+    "media": [
+      {
+        "id": "med_def4925514e171c1",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0038.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_8df9844b0c556b41",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0042.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_a034d673a93f9711",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0048.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_ca0e520163b8fb89",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0049.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_fe140f571122aae5",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0074.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_2733adeb0de913df",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0078.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_0068cb47e8e29005",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0086.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_2e06da70d1cd07cf",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0090.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_bb5092b09e1b873b",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0096.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_5f1bd02588d34f33",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0104.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_eb8558c46154aef3",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0114.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_d04162f31570859d",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0120.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_7779c8eeb9b64914",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0122.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_f74121cbc0e154d3",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0124.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_69a6b8826d75372a",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0128.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_7df193f867cb897d",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0130.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_af636414e46fda0b",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0136.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_888667d27a44be0f",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0141.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_6429c4073e8f4821",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0143.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_33117a33d1c7357d",
+        "type": "image",
+        "src": "/media/events/2026/2026-07-23-laboratorio-de-accidentes/images/IMG-20260723-WA0145.jpg",
+        "alt": "Imagen del evento"
+      }
+    ],
+    "status": "past"
+  },
+  {
+    "id": "evt_ca620008-efdb-47f0-9953-a3d65f57ad25",
+    "slug": "taller-musical",
+    "title": "Taller Musical",
+    "description": "Taller Musical en el Museo.",
+    "publicationStatus": "published",
+    "date": "2026-03-14",
+    "location": "Comedor",
+    "media": [
+      {
+        "id": "med_1d8571d847620081",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_205911929.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_61ef7b589566f46c",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_205916943.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_89f1f9815bf74d33",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_205931730.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_11d5f29ad5b36163",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_210108164.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_a4ea7df9634621f3",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_210115780.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_ee1e63895112362c",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_210125843.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_0245a184753bfa06",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_210134286.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_31d9be887f9c5f96",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_210139259.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_7911c41c2f0d5481",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_210153212.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_d3421d0e089ac3e9",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_210216906.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_319db8b7a506b4a4",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_210220258.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_7fd7260a1ef27874",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_210231626.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_107117cb099179b2",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_210439722.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_47815af15d0f82e6",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_211009038.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_4f413202bcb6aad5",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_211220517.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_93376caa2840a8ac",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_211236516.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_54dbcf7f2b6341b8",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_211343699.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_ac20f6d3b2b48dd8",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_211400393.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_a52a0bb1e1f5a24d",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_212042424.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_cc3ce1ed83e30613",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_212857981.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_811964e760630937",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_212902100.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_4f776db971744479",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_212917214.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_fa64d7423db61a8e",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_212934263.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_fd92b97b4d36cd55",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_212957509.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_f6e30ba94356e887",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_213003939.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_16a64f24b430ec5b",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_213007133.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_b3a7b2d195c03765",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_213124394.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_bc65772086230725",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_213301097.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_c3532580a8a966c5",
+        "type": "image",
+        "src": "/media/events/2026/2026-03-14-taller-musical/images/PXL_20260314_213316966.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_df8378443c8a353a",
+        "type": "video",
+        "src": "/media/events/2026/2026-03-14-taller-musical/videos/PXL_20260314_212044306.LS.mp4"
+      },
+      {
+        "id": "med_bfe0fdcb9e536f18",
+        "type": "video",
+        "src": "/media/events/2026/2026-03-14-taller-musical/videos/PXL_20260314_214117489.LS.mp4"
+      }
+    ],
+    "status": "past"
+  },
+  {
+    "id": "evt_45bd0231-e5b2-4544-ae94-191e1aa8e1ff",
+    "slug": "carnavalfonzo",
+    "title": "Carnavalfonzo",
+    "description": "Un evento para la comunidad, donde se recordó cómo el pueblo de Mariano H. Alfonzo ha tenido un pasado tan especial con los Carnavales y Corsos. Se recordaron aquellas épocas festivas con exposiciones, actividades, música, juegos, máscaras y matracas.",
+    "publicationStatus": "published",
+    "date": "2026-02-14",
+    "endDate": "2026-02-15",
+    "location": "Av. José de San Martín y 25 de Mayo",
+    "media": [
+      {
+        "id": "med_b49261c9613a20b1",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_182844.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_4b0d83b13b111b79",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_183026.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_ae5fca9be1c84151",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_190635.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_dd1fa966aa33bc2a",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_190709.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_5d37578ccd36debf",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_194212.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_9e5af07b56220d38",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_194512.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_84c9411bda053272",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_195256.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_64507565542c76e8",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_195825.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_d23cfef3fb2651b7",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_195835.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_af08851ade2a2a54",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_210106.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_140fd9abd49df78c",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_225526.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_94c7184c75e31e70",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/20260216_230724.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_789ce4773aa58615",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/IMG_20260216_182704247.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_974a90df0a0cf2ee",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/IMG_20260216_185632597_HDR.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_5256ff0d04a016b8",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/IMG_20260216_193806070_HDR.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_c4f3d7ff35f2eaa5",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/IMG_20260216_200337089_HDR.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_e7fdfed484f76151",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/IMG_20260216_230422038_HDR.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_70ed55d99ed7c79d",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260216_221130198.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_3ee45db477f8a99e",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260216_221154670.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_a5b8e18ac06fb78a",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260216_223459422.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_a21e831db924a183",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260216_223850529.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_793d1585bf2168cf",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260216_230000146.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_5915ca893505a1e7",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260216_230012425.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_13a853298097078c",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260216_231126885.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_e301b6508f8d18c1",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260216_231151736.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_4d2d751f612360f9",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260216_231205185.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_c00855665b91607f",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260216_231226568.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_d8e16e2d75337da9",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260217_000615709.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_8637dd127dc7a9df",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260217_005550941.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_541f4ee98fec7aa4",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260217_011907173.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_3f46776cc96dd62f",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260217_011925919.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_21dddecd2c69ad93",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260217_012544686.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_bec08f6e286d876b",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260217_013136070.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_4224abd64e10b551",
+        "type": "image",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/images/PXL_20260217_013352424.jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_f5c9478d6d908cc9",
+        "type": "video",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_183637.mp4"
+      },
+      {
+        "id": "med_8a17d79bfeba907c",
+        "type": "video",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_190736.mp4"
+      },
+      {
+        "id": "med_b2292ae4541fd858",
+        "type": "video",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_201419.mp4"
+      },
+      {
+        "id": "med_cfb144ef79588aa8",
+        "type": "video",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_201853.mp4"
+      },
+      {
+        "id": "med_fe7972aa9db4a8ea",
+        "type": "video",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_210114.mp4"
+      },
+      {
+        "id": "med_8d6a7996d87c7d32",
+        "type": "video",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/PXL_20260217_005838907.LS.mp4"
+      },
+      {
+        "id": "med_6a70250ec765740d",
+        "type": "video",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/PXL_20260217_005702246.TS.mp4"
+      },
+      {
+        "id": "med_0fbb85c12dee6cb4",
+        "type": "video",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/VID_20260216_185401588.mp4"
+      },
+      {
+        "id": "med_46804e03658e2b35",
+        "type": "video",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/VID_20260216_200706454.mp4"
+      },
+      {
+        "id": "med_d68e6c35c788706c",
+        "type": "video",
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/VID_20260216_202133658.mp4"
+      }
+    ],
+    "status": "past"
+  },
+  {
+    "id": "evt_c80b1093-3306-44f1-8f75-182eb098ef48",
+    "slug": "banners4",
+    "title": "Banners4",
+    "description": "Banners 4",
+    "publicationStatus": "published",
+    "date": "2026-01-04",
+    "recurrence": {
+      "frequency": "weekly",
+      "daysOfWeek": ["monday"]
+    },
+    "location": "Museo Tito Pomponi",
+    "coverImage": {
+      "id": "med_3066dd42b6e6513c",
+      "type": "image",
+      "src": "/media/events/2026/2026-01-04-banners4/cover/event.jpg",
+      "alt": "Portada del evento"
+    },
+    "media": [
+      {
+        "id": "med_6d65855fc35603e0",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-04-banners4/images/event%20(2).jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_25c47eb7e2e59791",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-04-banners4/images/event%20(3).jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_7c4f041fef76b78c",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-04-banners4/images/event.jpg",
+        "alt": "Imagen del evento"
+      }
+    ],
+    "status": "upcoming"
+  },
+  {
+    "id": "evt_07ad4c73-97e7-4bb6-9b31-12738198b08a",
+    "slug": "banners3",
+    "title": "Banners3",
+    "description": "Banners 3",
+    "publicationStatus": "published",
+    "date": "2026-01-03",
+    "recurrence": {
+      "frequency": "weekly",
+      "daysOfWeek": [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday"
+      ]
+    },
+    "location": "Museo Tito Pomponi",
+    "coverImage": {
+      "id": "med_d0e7c0f610713904",
+      "type": "image",
+      "src": "/media/events/2026/2026-01-03-banners3/cover/event.jpg",
+      "alt": "Portada del evento"
+    },
+    "media": [
+      {
+        "id": "med_d8c02552bd6f1ae1",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-03-banners3/images/event%20(2).jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_91ccae937dc7596c",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-03-banners3/images/event%20(4).jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_0c57fde81434d950",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-03-banners3/images/event.jpg",
+        "alt": "Imagen del evento"
+      }
+    ],
+    "status": "upcoming"
+  },
+  {
+    "id": "evt_c225fb49-dd99-4b8b-9730-611d1f3fd0d1",
+    "slug": "banners2",
+    "title": "Banners2",
+    "description": "Banners 2",
+    "publicationStatus": "published",
+    "date": "2026-01-02",
+    "recurrence": {
+      "frequency": "weekly",
+      "daysOfWeek": ["monday"]
+    },
+    "location": "Museo Tito Pomponi",
+    "coverImage": {
+      "id": "med_0e35e5803c25d283",
+      "type": "image",
+      "src": "/media/events/2026/2026-01-02-banners2/cover/event.jpg",
+      "alt": "Portada del evento"
+    },
+    "media": [
+      {
+        "id": "med_b3e0ff426c66c251",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-02-banners2/images/event%20(3).jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_da7ab71f0882a78e",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-02-banners2/images/event%20(4).jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_4c4254b55f5ae38b",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-02-banners2/images/event.jpg",
+        "alt": "Imagen del evento"
+      }
+    ],
+    "status": "upcoming"
+  },
+  {
+    "id": "evt_8309cd74-282d-45e6-be71-96c38595d564",
+    "slug": "banners",
+    "title": "Banners",
+    "description": "Banners 1",
+    "publicationStatus": "published",
+    "date": "2026-01-01",
+    "recurrence": {
+      "frequency": "weekly",
+      "daysOfWeek": ["tuesday", "friday", "saturday"]
+    },
+    "startTime": "10:30",
+    "endTime": "11:30",
+    "location": "Museo Tito Pomponi",
+    "coverImage": {
+      "id": "med_b6eb98b5f9cf7ce7",
+      "type": "image",
+      "src": "/media/events/2026/2026-01-01-banners/cover/event.jpg",
+      "alt": "Portada del evento"
+    },
+    "media": [
+      {
+        "id": "med_c1b7126f07363828",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-01-banners/images/event%20(2).jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_83479add8fe799b3",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-01-banners/images/event%20(3).jpg",
+        "alt": "Imagen del evento"
+      },
+      {
+        "id": "med_a580e53024ad2251",
+        "type": "image",
+        "src": "/media/events/2026/2026-01-01-banners/images/event%20(4).jpg",
+        "alt": "Imagen del evento"
+      }
+    ],
+    "status": "upcoming"
+  }
+]

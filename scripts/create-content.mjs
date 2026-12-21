@@ -25,9 +25,11 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { spawnSync } from "node:child_process";
+import { createLogger, runWithLogging } from "./lib/logger.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
+const logger = createLogger("create-content");
 const ROOTS = {
   content: path.join(PROJECT_ROOT, "content"),
   media: path.join(PROJECT_ROOT, "media-library"),
@@ -208,10 +210,7 @@ async function askWeekdaySelection(defaultValue = "") {
 
     const parts = answer.split(",").map((part) => part.trim());
 
-    if (
-      parts.length === 0 ||
-      parts.some((part) => !/^\d+$/.test(part))
-    ) {
+    if (parts.length === 0 || parts.some((part) => !/^\d+$/.test(part))) {
       console.log("Ingresá números separados por comas.");
       currentDefault = "";
       continue;
@@ -220,9 +219,7 @@ async function askWeekdaySelection(defaultValue = "") {
     const numbers = parts.map(Number);
 
     if (
-      numbers.some(
-        (number) => number < 1 || number > WEEKDAY_OPTIONS.length,
-      )
+      numbers.some((number) => number < 1 || number > WEEKDAY_OPTIONS.length)
     ) {
       console.log("Hay números fuera del rango permitido.");
       currentDefault = "";
@@ -551,8 +548,7 @@ async function collectRecordData(type, relativeDirectory = "") {
   };
 
   if (type === "event") {
-    const folderDate =
-      folderName.match(/^(\d{4}-\d{2}-\d{2})-/)?.[1] ?? "";
+    const folderDate = folderName.match(/^(\d{4}-\d{2}-\d{2})-/)?.[1] ?? "";
 
     const dateDefault =
       options.date || (isValidDate(folderDate) ? folderDate : "");
@@ -608,10 +604,10 @@ async function collectRecordData(type, relativeDirectory = "") {
       const endDate = options["end-date"]
         ? await askDate("Fecha de finalización", options["end-date"])
         : await askDate(
-          "Fecha de finalización (opcional, Enter para omitir)",
-          "",
-          true,
-        );
+            "Fecha de finalización (opcional, Enter para omitir)",
+            "",
+            true,
+          );
 
       if (endDate) data.endDate = endDate;
     }
@@ -641,10 +637,10 @@ async function collectRecordData(type, relativeDirectory = "") {
     const endDate = options["end-date"]
       ? await askDate("Fecha de finalización", options["end-date"])
       : await askDate(
-        "Fecha de finalización (opcional, Enter para omitir)",
-        "",
-        true,
-      );
+          "Fecha de finalización (opcional, Enter para omitir)",
+          "",
+          true,
+        );
     const location = await ask("Ubicación", "Museo Tito Pomponi");
     data.startDate = startDate;
     if (endDate) data.endDate = endDate;
@@ -907,6 +903,12 @@ async function createCollectionRecord(type) {
   }
 
   await createJsonFile(descriptorPath, data);
+  await logger.success("Colección creada", {
+    type,
+    directory: source.relativeDirectory,
+    descriptor: path.relative(PROJECT_ROOT, descriptorPath),
+    associatedItems: items.length,
+  });
   console.log("\nColección creada correctamente.");
   console.log(`Descriptor: ${path.relative(PROJECT_ROOT, descriptorPath)}`);
   console.log(`Elementos asociados: ${items.length}`);
@@ -950,6 +952,14 @@ async function createMediaRecord(type) {
     );
   }
 
+  await logger.success("Contenido y manifiesto creados", {
+    type,
+    directory: source.relativeDirectory,
+    descriptor: path.relative(PROJECT_ROOT, descriptorPath),
+    manifest: path.relative(PROJECT_ROOT, manifestPath),
+    assetCount: assets.length,
+  });
+
   console.log("\nContenido creado correctamente.");
   console.log(`Descriptor: ${path.relative(PROJECT_ROOT, descriptorPath)}`);
   console.log(`Manifiesto: ${path.relative(PROJECT_ROOT, manifestPath)}`);
@@ -967,6 +977,10 @@ async function createMediaRecord(type) {
     true,
   );
   if (!runMetadata) {
+    await logger.info("Carga de metadatos pospuesta", {
+      type,
+      directory: source.relativeDirectory,
+    });
     console.log(
       "\nCreación finalizada. La metadata puede completarse más adelante con content:metadata.",
     );
@@ -975,6 +989,10 @@ async function createMediaRecord(type) {
 
   // Se cierra readline antes de transferir stdin/stdout al proceso hijo.
   rl.close();
+  await logger.info("Se solicitó iniciar el administrador de metadatos", {
+    type,
+    directory: source.relativeDirectory,
+  });
   console.log("\nIniciando manage-metadata.mjs...\n");
   launchMetadataManager(type, source.relativeDirectory);
 }
@@ -993,6 +1011,8 @@ async function main() {
       );
     }
 
+    await logger.info("Tipo de contenido seleccionado", { type });
+
     console.log(
       `\nMuseo Tito Pomponi — creación de ${CONTENT_CONFIG[type].label.toLowerCase()}`,
     );
@@ -1007,7 +1027,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+runWithLogging(logger, main).catch((error) => {
   console.error(`\nError: ${error.message}`);
   process.exitCode = 1;
 });

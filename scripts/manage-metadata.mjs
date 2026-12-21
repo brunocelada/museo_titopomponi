@@ -26,11 +26,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
+import { createLogger, runWithLogging } from "./lib/logger.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
 const CONTENT_ROOT = path.join(PROJECT_ROOT, "content");
 const MEDIA_ROOT = path.join(PROJECT_ROOT, "media-library");
+const logger = createLogger("manage-metadata");
 
 const CONFIG = {
   event: {
@@ -521,11 +523,22 @@ async function main() {
     const changed = await editAssets(manifest.assets, type);
 
     if (!changed) {
+      await logger.info("Manifiesto sin cambios", {
+        type,
+        directory: record.relativeDirectory,
+        assetCount: manifest.assets.length,
+      });
       console.log("\nNo hubo cambios. No se modificó publish.json.");
       return;
     }
 
     await writeJsonAtomic(record.manifestPath, manifest);
+    await logger.success("Manifiesto actualizado", {
+      type,
+      directory: record.relativeDirectory,
+      manifest: path.relative(PROJECT_ROOT, record.manifestPath),
+      assetCount: manifest.assets.length,
+    });
     console.log(
       `\nManifiesto actualizado: ${path.relative(PROJECT_ROOT, record.manifestPath)}`,
     );
@@ -538,7 +551,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+runWithLogging(logger, main).catch((error) => {
   console.error(`\nError: ${error.message}`);
   process.exitCode = 1;
 });

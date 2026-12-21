@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -76,7 +75,9 @@ export default function MuseumBuildingImage() {
             quality={90}
             onLoad={() => setHighQualityLoaded(true)}
             className={`object-cover object-center transition-all duration-500 ${
-              highQualityLoaded ? "scale-105 opacity-100" : "scale-100 opacity-0"
+              highQualityLoaded
+                ? "scale-105 opacity-100"
+                : "scale-100 opacity-0"
             }`}
           />
         )}

@@ -40,6 +40,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
+import { createLogger, runWithLogging } from "./lib/logger.mjs";
 
 // -----------------------------------------------------------------------------
 // 1. Configuración general
@@ -47,6 +48,7 @@ import { stdin as input, stdout as output } from "node:process";
 
 const SCRIPT_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIRECTORY, "..");
+const logger = createLogger("sync-content");
 
 const PATHS = {
   content: path.join(PROJECT_ROOT, "content"),
@@ -194,14 +196,53 @@ async function readJsonFile(filePath) {
   }
 }
 
-/** Escribe JSON con formato legible y salto de línea final. */
+/**
+ * Espera una cantidad determinada de milisegundos.
+ */
+function delay(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+/**
+ * Intenta reemplazar un archivo varias veces cuando Windows o OneDrive
+ * lo mantienen bloqueado temporalmente.
+ */
+async function renameWithRetry(sourcePath, destinationPath) {
+  const maxAttempts = 6;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      await rename(sourcePath, destinationPath);
+      return;
+    } catch (error) {
+      const retryableErrors = ["EPERM", "EACCES", "EBUSY"];
+
+      if (!retryableErrors.includes(error.code) || attempt === maxAttempts) {
+        throw new Error(
+          `No se pudo reemplazar ${toPosixPath(
+            path.relative(PROJECT_ROOT, destinationPath),
+          )}. Windows puede estar bloqueando el archivo. Código: ${error.code ?? "desconocido"}.`,
+        );
+      }
+
+      console.log(
+        `Archivo temporalmente bloqueado. Reintentando (${attempt}/${maxAttempts})...`,
+      );
+
+      await delay(500 * attempt);
+    }
+  }
+}
+
+/** Escribe JSON de forma temporal antes de reemplazar el archivo original. */
 async function writeJsonFile(filePath, value) {
   await mkdir(path.dirname(filePath), { recursive: true });
+
   const temporaryPath = `${filePath}.tmp`;
   const json = `${JSON.stringify(value, null, 2)}\n`;
 
   await writeFile(temporaryPath, json, "utf8");
-  await rename(temporaryPath, filePath);
+  await renameWithRetry(temporaryPath, filePath);
 }
 
 /**
@@ -423,9 +464,7 @@ function validateRecord(record, errors) {
         valid = false;
       } else {
         if (recurrence.frequency !== "weekly") {
-          errors.push(
-            `${context}: recurrence.frequency debe ser 'weekly'.`,
-          );
+          errors.push(`${context}: recurrence.frequency debe ser 'weekly'.`);
           valid = false;
         }
 
@@ -458,8 +497,7 @@ function validateRecord(record, errors) {
           }
 
           if (
-            new Set(recurrence.daysOfWeek).size !==
-            recurrence.daysOfWeek.length
+            new Set(recurrence.daysOfWeek).size !== recurrence.daysOfWeek.length
           ) {
             errors.push(
               `${context}: recurrence.daysOfWeek no debe contener días repetidos.`,
@@ -991,12 +1029,12 @@ async function readPublishManifest(record, errors, warnings) {
       posterRelative,
       posterUrl: posterRelative
         ? `/media/${encodeUrlPath(
-          path.posix.join(
-            record.config.mediaKey,
-            record.relativeDirectory,
-            posterRelative,
-          ),
-        )}`
+            path.posix.join(
+              record.config.mediaKey,
+              record.relativeDirectory,
+              posterRelative,
+            ),
+          )}`
         : undefined,
     });
   }
@@ -1357,6 +1395,7 @@ function parseNumberSelection(value, total) {
 /** Permite cambiar publicationStatus en descriptores ya existentes. */
 async function managePublicationStatuses() {
   if (isDryRun) {
+    await logger.info("Cambio de estados omitido", { reason: "dry-run" });
     console.log(
       "Modo --dry-run: se omite la modificación de publicationStatus para no escribir en content/.",
     );
@@ -1364,6 +1403,9 @@ async function managePublicationStatuses() {
   }
 
   if (!input.isTTY || !output.isTTY) {
+    await logger.info("Cambio de estados omitido", {
+      reason: "non-interactive-input",
+    });
     console.log(
       "Entrada no interactiva: se omite la modificación de publicationStatus.",
     );
@@ -1374,7 +1416,10 @@ async function managePublicationStatuses() {
   const wantsChanges = await askYesNo(
     "¿Querés modificar publicationStatus de registros existentes?",
   );
-  if (!wantsChanges) return;
+  if (!wantsChanges) {
+    await logger.info("El usuario decidió no modificar estados de publicación");
+    return;
+  }
 
   const selectableTypes = CONTENT_TYPES;
 
@@ -1454,6 +1499,12 @@ async function managePublicationStatuses() {
       }
 
       if (selectedIndexes.length === 0) {
+        await logger.info(
+          "No se seleccionaron registros para cambiar de estado",
+          {
+            category: config.key,
+          },
+        );
         console.log("No se seleccionaron registros.");
       } else {
         let nextStatus = "";
@@ -1472,6 +1523,11 @@ async function managePublicationStatuses() {
         );
 
         if (recordsToUpdate.length === 0) {
+          await logger.info("Los registros ya tenían el estado solicitado", {
+            category: config.key,
+            status: nextStatus,
+            selectedRecords: selectedRecords.length,
+          });
           console.log(
             `Los registros seleccionados ya tienen el estado '${nextStatus}'.`,
           );
@@ -1491,10 +1547,27 @@ async function managePublicationStatuses() {
               record.data.publicationStatus = nextStatus;
               await writeJsonFile(record.descriptorPath, record.data);
             }
+            await logger.success("Estados de publicación actualizados", {
+              category: config.key,
+              newStatus: nextStatus,
+              updatedRecords: recordsToUpdate.length,
+              paths: recordsToUpdate
+                .slice(0, 10)
+                .map((record) =>
+                  toPosixPath(
+                    path.relative(PROJECT_ROOT, record.descriptorPath),
+                  ),
+                ),
+            });
             console.log(
               `${recordsToUpdate.length} descriptor(es) actualizado(s).`,
             );
           } else {
+            await logger.warn("Cambio de estados no confirmado", {
+              category: config.key,
+              requestedStatus: nextStatus,
+              selectedRecords: selectedRecords.length,
+            });
             console.log("No se modificaron los estados seleccionados.");
           }
         }
@@ -1796,6 +1869,9 @@ async function main() {
     console.log(
       isDryRun ? "Modo: simulación (--dry-run)\n" : "Modo: escritura\n",
     );
+    await logger.info("Modo de sincronización", {
+      mode: isDryRun ? "dry-run" : "write",
+    });
 
     // Los cambios de estado se realizan antes de construir el nuevo plan.
     await managePublicationStatuses();
@@ -1803,6 +1879,11 @@ async function main() {
     const plan = await prepareSyncPlan(errors, warnings);
 
     if (errors.length > 0) {
+      await logger.error(
+        "Sincronización detenida por errores de validación",
+        new Error(`${errors.length} error(es) de validación`),
+        { errorCount: errors.length, errors: errors.slice(0, 8) },
+      );
       console.error(
         "\nSe encontraron errores. No se copiaron archivos ni se actualizaron los índices:",
       );
@@ -1820,6 +1901,16 @@ async function main() {
     const userConfirmedDeletion = await confirmObsoleteMediaRemoval(
       comparison.obsolete,
     );
+
+    await logger.info("Plan de sincronización preparado", {
+      recordCount: plan.recordCount,
+      filesToCopy: plan.copyTasks.length,
+      obsoleteCopies: comparison.obsolete.length,
+      obsoleteDeletionConfirmed: userConfirmedDeletion,
+      warnings: warnings.length,
+      warningSamples: warnings.slice(0, 5),
+      isDryRun,
+    });
 
     if (isDryRun) {
       if (warnings.length > 0) {
@@ -1845,6 +1936,12 @@ async function main() {
         removedCount: 0,
         today: plan.today,
         recordCount: plan.recordCount,
+      });
+      await logger.success("Simulación de sincronización finalizada", {
+        recordCount: plan.recordCount,
+        filesToValidate: plan.copyTasks.length,
+        warnings: warnings.length,
+        warningSamples: warnings.slice(0, 5),
       });
       console.log("\nSimulación finalizada. No se modificó ningún archivo.");
       return;
@@ -1900,6 +1997,16 @@ async function main() {
       recordCount: plan.recordCount,
     });
 
+    await logger.success("Sincronización completada", {
+      recordCount: plan.recordCount,
+      copiedFiles: copyCount,
+      unchangedFiles: unchangedCount,
+      removedObsoleteFiles: removedCount,
+      obsoleteFilesDetected: comparison.obsolete.length,
+      warnings: warnings.length,
+      warningSamples: warnings.slice(0, 5),
+    });
+
     if (warnings.length > 0) {
       console.log("\nAvisos adicionales:");
       for (const warning of warnings) console.log(`  - ${warning}`);
@@ -1915,7 +2022,7 @@ async function main() {
 // 11. Arranque y manejo de errores inesperados
 // -----------------------------------------------------------------------------
 
-main().catch((error) => {
+runWithLogging(logger, main).catch((error) => {
   console.error("\nError inesperado durante la sincronización:");
   console.error(error);
   process.exitCode = 1;

@@ -76,13 +76,13 @@ export default function Home() {
 
           {/* Main image placeholder */}
           <div className="flex min-h-64 items-center justify-center rounded-lg border border-background/20 bg-primary/30 p-8 text-center lg:min-h-[420px]">
-              <Image
-                src="/images/museum/building/museo.jpeg"
-                alt="Museo Tito Pomponi"
-                width={960}
+            <Image
+              src="/images/museum/building/museo.jpeg"
+              alt="Museo Tito Pomponi"
+              width={960}
               height={1280}
               preload
-              />
+            />
           </div>
         </div>
       </section>

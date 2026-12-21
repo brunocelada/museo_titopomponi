@@ -12,6 +12,28 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+
+    // Folders to ignore:
+    "bc_resources/**",
+
+    // Type-files to ignore on any folder:
+    "**/*.jpg",
+    "**/*.png",
+    "**/*.webp",
+    "**/*.svg",
+    "**/*.mp4",
+    "**/*.jpeg",
+    "**/*.gif",
+    "**/*.ico",
+    "**/*.avi",
+    "**/*.mov",
+    "**/*.mp3",
+    "**/*.wav",
+    "**/*.docx",
+    "**/*.pdf",
+
+    // Puntuals files:
+    "bc_resources/Notes.txt",
   ]),
 ]);
 

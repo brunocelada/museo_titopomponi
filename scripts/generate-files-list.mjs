@@ -13,26 +13,42 @@
  *   node scripts/generate-files-list.mjs
  */
 
-import {
-  lstat,
-  readdir,
-  writeFile,
-} from "node:fs/promises";
+import { lstat, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { EOL } from "node:os";
+import { createLogger, runWithLogging } from "./lib/logger.mjs";
 
 const FILE_LIST_NAME = "files.txt";
+const logger = createLogger("generate-files-list");
 
 // Deben coincidir con las carpetas y extensiones admitidas por create-content.mjs.
 const MEDIA_FOLDERS = ["cover", "images", "videos", "audio", "documents"];
 
 const MEDIA_EXTENSIONS = new Set([
-  ".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif",
-  ".mp4", ".webm", ".ogv", ".mov",
-  ".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac",
-  ".pdf", ".doc", ".docx", ".odt", ".txt", ".rtf",
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".avif",
+  ".gif",
+  ".mp4",
+  ".webm",
+  ".ogv",
+  ".mov",
+  ".mp3",
+  ".wav",
+  ".ogg",
+  ".m4a",
+  ".aac",
+  ".flac",
+  ".pdf",
+  ".doc",
+  ".docx",
+  ".odt",
+  ".txt",
+  ".rtf",
 ]);
 
 const IGNORED_NAMES = new Set([
@@ -86,7 +102,9 @@ async function askForDirectory() {
       info = await lstat(resolvedPath);
     } catch (error) {
       if (error?.code === "ENOENT") {
-        console.log("No existe una carpeta con esa ruta. Revisá la dirección.\n");
+        console.log(
+          "No existe una carpeta con esa ruta. Revisá la dirección.\n",
+        );
         continue;
       }
       throw error;
@@ -184,8 +202,12 @@ async function confirmOverwrite(filePath) {
     }
 
     const answer = (
-      await rl.question(`${FILE_LIST_NAME} ya existe. ¿Querés reemplazarlo? (s/N): `)
-    ).trim().toLowerCase();
+      await rl.question(
+        `${FILE_LIST_NAME} ya existe. ¿Querés reemplazarlo? (s/N): `,
+      )
+    )
+      .trim()
+      .toLowerCase();
 
     return ["s", "si", "sí", "y", "yes"].includes(answer);
   } catch (error) {
@@ -199,12 +221,23 @@ async function main() {
     console.log("Museo Tito Pomponi - generador de files.txt\n");
 
     const rootDirectory = await askForDirectory();
-    const { files, skipped, skippedFolders } = await collectFiles(rootDirectory);
+    const { files, skipped, skippedFolders } =
+      await collectFiles(rootDirectory);
+
+    await logger.info("Recorrido multimedia completado", {
+      directory: path.basename(rootDirectory),
+      compatibleFiles: files.length,
+      skippedItems: skipped.length,
+      skippedFolders: skippedFolders.length,
+    });
 
     console.log(`\nCarpeta seleccionada: ${rootDirectory}`);
     console.log(`Archivos multimedia compatibles encontrados: ${files.length}`);
 
     if (files.length === 0) {
+      await logger.warn("No se encontraron archivos multimedia compatibles", {
+        directory: path.basename(rootDirectory),
+      });
       console.log(
         "No se encontraron archivos compatibles dentro de cover/, images/, videos/, audio/ o documents/.",
       );
@@ -226,13 +259,18 @@ async function main() {
     if (skipped.length > 0) {
       console.log(`\nElementos omitidos (${skipped.length}):`);
       for (const item of skipped) console.log(`  - ${item}`);
-      console.log("Se omitieron extensiones no admitidas y enlaces simbólicos.");
+      console.log(
+        "Se omitieron extensiones no admitidas y enlaces simbólicos.",
+      );
     }
 
     const outputPath = path.join(rootDirectory, FILE_LIST_NAME);
     const shouldWrite = await confirmOverwrite(outputPath);
 
     if (!shouldWrite) {
+      await logger.info("Generación cancelada por el usuario", {
+        directory: path.basename(rootDirectory),
+      });
       console.log("\nOperación cancelada. No se modificó files.txt.");
       return;
     }
@@ -241,6 +279,13 @@ async function main() {
     await writeFile(outputPath, contents, {
       encoding: "utf8",
       flag: "w",
+    });
+
+    await logger.success("files.txt generado", {
+      directory: path.basename(rootDirectory),
+      fileName: FILE_LIST_NAME,
+      writtenPaths: files.length,
+      skippedItems: skipped.length,
     });
 
     console.log(`\n${FILE_LIST_NAME} se generó correctamente.`);
@@ -252,7 +297,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+runWithLogging(logger, main).catch((error) => {
   console.error(`\nError: ${error.message}`);
   process.exitCode = 1;
 });
