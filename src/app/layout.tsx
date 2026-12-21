@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Geist, Geist_Mono } from "next/font/google";
+import "swiper/css";
+import "swiper/css/effect-fade";
 import "./globals.css";
 import { Suspense } from "react";
 import localFont from "next/font/local";
