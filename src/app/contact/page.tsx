@@ -5,7 +5,7 @@ import {
   Clock3,
   Mail,
   MapPin,
-  MessageCircle,
+  // MessageCircle,
   Phone,
   Share2,
 } from "lucide-react";

@@ -24,7 +24,7 @@ const FILE_LIST_NAME = "files.txt";
 const logger = createLogger("generate-files-list");
 
 // Deben coincidir con las carpetas y extensiones admitidas por create-content.mjs.
-const MEDIA_FOLDERS = ["cover", "images", "videos", "audio", "documents"];
+const MEDIA_FOLDERS = ["cover", "images", "videos", "audios", "documents"];
 
 const MEDIA_EXTENSIONS = new Set([
   ".jpg",
@@ -239,7 +239,7 @@ async function main() {
         directory: path.basename(rootDirectory),
       });
       console.log(
-        "No se encontraron archivos compatibles dentro de cover/, images/, videos/, audio/ o documents/.",
+        "No se encontraron archivos compatibles dentro de cover/, images/, videos/, audios/ o documents/.",
       );
       console.log("No se creó ni modificó files.txt.");
       return;

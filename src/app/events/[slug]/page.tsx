@@ -6,17 +6,14 @@ import {
   ArrowLeft,
   CalendarDays,
   Clock3,
-  ExternalLink,
-  FileText,
   Image as ImageIcon,
   MapPin,
-  Music2,
-  Video,
 } from "lucide-react";
 
 import { events } from "@/data/events";
 import type { Event, EventStatus, EventWeekday } from "@/types/event";
 import type { MediaAsset } from "@/types/media";
+import EventMedia from "@/components/events/EventMedia";
 
 // -----------------------------------------------------------------------------
 // 1. Helpers
@@ -115,12 +112,6 @@ function getTimeLabel(event: Event): string | null {
   }
 
   return null;
-}
-
-/** Nombre de archivo legible a partir de su URL. */
-function getFileName(src: string): string {
-  const fileName = src.split("/").pop() ?? "Archivo";
-  return decodeURIComponent(fileName);
 }
 
 /**
@@ -248,198 +239,8 @@ const statusStyles: Record<EventStatus, string> = {
 // -----------------------------------------------------------------------------
 
 /**
- * Presenta los archivos multimedia asociados al evento.
- * Cada categoría se muestra solamente si contiene archivos.
- */
-function EventMedia({ media }: { media: MediaAsset[] }) {
-  const images = media.filter((asset) => asset.type === "image");
-  const videos = media.filter((asset) => asset.type === "video");
-  const audios = media.filter((asset) => asset.type === "audio");
-  const documents = media.filter((asset) => asset.type === "document");
-
-  if (media.length === 0) {
-    return (
-      <div className="rounded-xl border border-border bg-surface px-6 py-12 text-center">
-        <ImageIcon
-          size={36}
-          strokeWidth={1.3}
-          className="mx-auto text-primary"
-        />
-
-        <p className="mt-4 font-medium text-tertiary">
-          No hay registros multimedia disponibles.
-        </p>
-
-        <p className="mt-2 text-sm text-foreground/65">
-          Próximamente incorporaremos fotografías y otros materiales de esta
-          actividad.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-16">
-      {/* Image gallery */}
-      {images.length > 0 && (
-        <section aria-labelledby="event-images-title">
-          <div className="mb-6 flex items-center gap-3">
-            <ImageIcon className="text-secondary" size={24} />
-
-            <h2
-              id="event-images-title"
-              className="text-2xl font-semibold text-tertiary"
-            >
-              Fotografías
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {images.map((image) => (
-              <figure
-                key={image.id}
-                className="overflow-hidden rounded-xl border border-border bg-background"
-              >
-                <div className="relative aspect-[4/3] overflow-hidden bg-surface">
-                  <Image
-                    src={image.src}
-                    alt={image.alt}
-                    fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="object-cover transition-transform duration-500 hover:scale-105"
-                  />
-                </div>
-
-                {image.caption && (
-                  <figcaption className="p-4 text-sm leading-relaxed text-foreground/70">
-                    {image.caption}
-                  </figcaption>
-                )}
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Videos */}
-      {videos.length > 0 && (
-        <section aria-labelledby="event-videos-title">
-          <div className="mb-6 flex items-center gap-3">
-            <Video className="text-secondary" size={24} />
-
-            <h2
-              id="event-videos-title"
-              className="text-2xl font-semibold text-tertiary"
-            >
-              Videos
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-            {videos.map((video) => (
-              <figure
-                key={video.id}
-                className="overflow-hidden rounded-xl border border-border bg-background"
-              >
-                <video
-                  controls
-                  preload="metadata"
-                  poster={video.poster}
-                  className="aspect-video w-full bg-black"
-                >
-                  <source src={video.src} />
-                  Tu navegador no admite la reproducción de videos.
-                </video>
-
-                {video.caption && (
-                  <figcaption className="p-4 text-sm text-foreground/70">
-                    {video.caption}
-                  </figcaption>
-                )}
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Audio */}
-      {audios.length > 0 && (
-        <section aria-labelledby="event-audio-title">
-          <div className="mb-6 flex items-center gap-3">
-            <Music2 className="text-secondary" size={24} />
-
-            <h2
-              id="event-audio-title"
-              className="text-2xl font-semibold text-tertiary"
-            >
-              Registros de audio
-            </h2>
-          </div>
-
-          <div className="space-y-4">
-            {audios.map((audio) => (
-              <article
-                key={audio.id}
-                className="rounded-xl border border-border bg-background p-5"
-              >
-                <p className="mb-3 text-sm font-medium text-tertiary">
-                  {audio.caption || "Registro de audio"}
-                </p>
-
-                <audio controls preload="none" className="w-full">
-                  <source src={audio.src} />
-                  Tu navegador no admite la reproducción de audio.
-                </audio>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Documents */}
-      {documents.length > 0 && (
-        <section aria-labelledby="event-documents-title">
-          <div className="mb-6 flex items-center gap-3">
-            <FileText className="text-secondary" size={24} />
-
-            <h2
-              id="event-documents-title"
-              className="text-2xl font-semibold text-tertiary"
-            >
-              Documentos
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {documents.map((document) => (
-              <a
-                key={document.id}
-                href={document.src}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-4 rounded-xl border border-border bg-background p-5 transition-colors hover:bg-surface"
-              >
-                <FileText size={28} className="shrink-0 text-secondary" />
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-tertiary">
-                    {document.caption || getFileName(document.src)}
-                  </p>
-
-                  <p className="mt-1 text-xs text-foreground/60">
-                    Abrir documento
-                  </p>
-                </div>
-
-                <ExternalLink size={18} className="shrink-0 text-secondary" />
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
-  );
-}
+ * Deleted
+ * */
 
 // -----------------------------------------------------------------------------
 // 4. Event detail page

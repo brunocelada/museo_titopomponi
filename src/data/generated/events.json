@@ -680,15 +680,15 @@
     "status": "past"
   },
   {
-    "id": "evt_c80b1093-3306-44f1-8f75-182eb098ef48",
+    "id": "evt_0b71ed1a-e3ea-47c5-8145-4889bb9c12dc",
     "slug": "banners4",
     "title": "Banners4",
-    "description": "Banners 4",
+    "description": "Prueba de tipos de archivo",
     "publicationStatus": "published",
     "date": "2026-01-04",
     "recurrence": {
       "frequency": "weekly",
-      "daysOfWeek": ["monday"]
+      "daysOfWeek": ["sunday"]
     },
     "location": "Museo Tito Pomponi",
     "coverImage": {
@@ -698,6 +698,28 @@
       "alt": "Portada del evento"
     },
     "media": [
+      {
+        "id": "med_7c06d6dcb6c3cba2",
+        "type": "audio",
+        "src": "/media/events/2026/2026-01-04-banners4/audios/discurso1.mp3"
+      },
+      {
+        "id": "med_ccd677ef79818f55",
+        "type": "audio",
+        "src": "/media/events/2026/2026-01-04-banners4/audios/discurso2.mp3"
+      },
+      {
+        "id": "med_7f6b46ec9e673ce1",
+        "type": "document",
+        "src": "/media/events/2026/2026-01-04-banners4/documents/El%20Cristo%20Es%20(arreglo)-Viol%C3%ADn.pdf",
+        "fileName": "El Cristo Es (arreglo)-Violín.pdf"
+      },
+      {
+        "id": "med_f580ddd782dac16c",
+        "type": "document",
+        "src": "/media/events/2026/2026-01-04-banners4/documents/Noche%20de%20luz%20(arreglo)-Viol%C3%ADn.pdf",
+        "fileName": "Noche de luz (arreglo)-Violín.pdf"
+      },
       {
         "id": "med_6d65855fc35603e0",
         "type": "image",

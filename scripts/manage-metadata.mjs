@@ -55,13 +55,6 @@ const CONFIG = {
   },
 };
 
-const MEDIA_EXTENSIONS = {
-  image: new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"]),
-  video: new Set([".mp4", ".webm", ".ogv", ".mov"]),
-  audio: new Set([".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac"]),
-  document: new Set([".pdf", ".doc", ".docx", ".odt", ".txt", ".rtf"]),
-};
-
 function parseArguments(argv) {
   const parsed = {};
   for (let index = 0; index < argv.length; index += 1) {
@@ -119,14 +112,6 @@ async function askYesNo(question, defaultNo = true) {
 
 function toPosixPath(value) {
   return value.split(path.sep).join("/");
-}
-
-function inferMediaType(filePath) {
-  const extension = path.extname(filePath).toLowerCase();
-  for (const [type, extensions] of Object.entries(MEDIA_EXTENSIONS)) {
-    if (extensions.has(extension)) return type;
-  }
-  return null;
 }
 
 function isSafeRelativePath(filePath) {

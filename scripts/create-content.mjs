@@ -36,7 +36,7 @@ const ROOTS = {
 };
 
 const FILE_LIST_NAME = "files.txt";
-const MEDIA_FOLDERS = ["cover", "images", "videos", "audio", "documents"];
+const MEDIA_FOLDERS = ["cover", "images", "videos", "audios", "documents"];
 const MEDIA_EXTENSIONS = {
   image: new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"]),
   video: new Set([".mp4", ".webm", ".ogv", ".mov"]),
@@ -411,7 +411,7 @@ async function chooseSourceFolder(type) {
 }
 
 /** Lee, valida y clasifica las rutas indicadas en files.txt. */
-async function readFileList(mediaDirectory, contentType) {
+async function readFileList(mediaDirectory) {
   const listPath = path.join(mediaDirectory, FILE_LIST_NAME);
   await ensureRegularFile(listPath, "Lista de archivos");
   const raw = await readFile(listPath, "utf8");
@@ -939,7 +939,7 @@ async function createMediaRecord(type) {
     );
   }
 
-  const files = await readFileList(source.directory, type);
+  const files = await readFileList(source.directory);
   const assets = files.map((file) => createManifestAsset(file, type));
   ensureImageAltDefaults(assets, type);
 

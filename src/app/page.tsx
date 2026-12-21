@@ -2,7 +2,7 @@ import Link from "next/link";
 import SectionTitle from "@/components/ui/SectionTitle";
 import type { Metadata } from "next";
 import Image from "next/image";
-import MuseumBuildingImage from "@/components/layout/MuseumBuildingImage";
+// import MuseumBuildingImage from "@/components/layout/MuseumBuildingImage";
 
 export const metadata: Metadata = {
   title: "Historia y patrimonio de Mariano H. Alfonzo",
