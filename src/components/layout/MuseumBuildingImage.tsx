@@ -6,8 +6,6 @@ import { useEffect, useState } from "react";
 const IMAGE_SRC = "/images/museum/building/museo.jpeg";
 
 export default function MuseumBuildingImage() {
-  const [isHovered, setIsHovered] = useState(false);
-  const [highQualityLoaded, setHighQualityLoaded] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
   // Cierra el visor con Escape y evita el scroll del fondo.
@@ -31,11 +29,6 @@ export default function MuseumBuildingImage() {
     };
   }, [isOpen]);
 
-  function resetHover() {
-    setIsHovered(false);
-    setHighQualityLoaded(false);
-  }
-
   return (
     <>
       {/* Horizontal preview */}
@@ -44,13 +37,9 @@ export default function MuseumBuildingImage() {
         aria-label="Ver fotografía completa del Museo Tito Pomponi"
         aria-haspopup="dialog"
         onClick={() => setIsOpen(true)}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={resetHover}
-        onFocus={() => setIsHovered(true)}
-        onBlur={resetHover}
         className="group relative block aspect-[16/9] w-full cursor-zoom-in overflow-hidden rounded-xl bg-neutral-900 text-left shadow-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
       >
-        {/* Standard quality */}
+        {/* Building image */}
         <Image
           src={IMAGE_SRC}
           alt="Edificio del Museo Tito Pomponi"
@@ -58,33 +47,12 @@ export default function MuseumBuildingImage() {
           sizes="(max-width: 1024px) 100vw, 50vw"
           quality={75}
           preload
-          className={`object-cover object-center transition-all duration-500 ${
-            isHovered && highQualityLoaded
-              ? "scale-105 opacity-0"
-              : "scale-100 opacity-100"
-          }`}
+          className="object-cover object-center transition-transform duration-500 ease-in-out group-hover:scale-[1.02] group-focus-visible:scale-[1.02]"
         />
 
-        {/* Higher quality version, loaded on hover */}
-        {isHovered && (
-          <Image
-            src={IMAGE_SRC}
-            alt=""
-            fill
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            quality={90}
-            onLoad={() => setHighQualityLoaded(true)}
-            className={`object-cover object-center transition-all duration-500 ${
-              highQualityLoaded
-                ? "scale-105 opacity-100"
-                : "scale-100 opacity-0"
-            }`}
-          />
-        )}
-
         {/* Hover overlay */}
-        <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
-          <span className="p-6 text-sm font-medium tracking-wide text-white">
+        <div className="absolute inset-0 flex items-end opacity-0 backdrop-blur-[0.5px] transition-opacity duration-300 ease-in-out group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="p-6 text-sm font-semibold tracking-wide text-tertiary bg-white/80 backdrop-blur-sm rounded-xl m-4">
             Ver fotografía completa
           </span>
         </div>
