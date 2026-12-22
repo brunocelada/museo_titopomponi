@@ -1,0 +1,20 @@
+{
+  "types": {
+    "artwork": "Obra de arte",
+    "photograph": "Fotografía",
+    "video": "Video",
+    "document": "Documento",
+    "audio": "Audio",
+    "object": "Objeto histórico",
+    "other": "Otro"
+  },
+  "categories": {
+    "tool": "Herramienta",
+    "machine": "Máquina",
+    "furniture": "Mueble",
+    "clothing": "Ropa",
+    "historic-picture": "Imagen histórica",
+    "historic-document": "Documento histórico",
+    "other": "Otros"
+  }
+}

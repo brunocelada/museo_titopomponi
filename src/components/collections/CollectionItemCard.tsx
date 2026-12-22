@@ -4,21 +4,12 @@ import { ArrowUpRight, Image as ImageIcon } from "lucide-react";
 
 import type { CollectionItem } from "@/types/collection-item";
 import type { MediaAsset } from "@/types/media";
+import collectionItemTaxonomy from "@/config/collection-item-taxonomy.json";
 
 interface CollectionItemCardProps {
   item: CollectionItem;
   isPriority?: boolean;
 }
-
-const typeLabels: Record<CollectionItem["type"], string> = {
-  artwork: "Obra de arte",
-  photograph: "Fotografía",
-  video: "Video",
-  document: "Documento",
-  audio: "Audio",
-  object: "Objeto histórico",
-  other: "Otro",
-};
 
 export default function CollectionItemCard({
   item,
@@ -57,14 +48,14 @@ export default function CollectionItemCard({
 
           {/* Content type */}
           <span className="absolute left-3 top-3 rounded-md bg-background/90 px-3 py-1 text-xs font-semibold text-tertiary backdrop-blur">
-            {typeLabels[item.type]}
+            {collectionItemTaxonomy.types[item.type]}
           </span>
         </div>
 
         {/* Card information */}
         <div className="flex h-full flex-col gap-3 p-5">
           <div className="flex flex-wrap items-center gap-2 text-xs text-foreground/60">
-            <span>{item.category}</span>
+            <span>{collectionItemTaxonomy.categories[item.category]}</span>
 
             {item.date && (
               <>

@@ -19,9 +19,7 @@
     "title": "2026 Test",
     "description": "Prueba de colección",
     "publicationStatus": "published",
-    "itemIds": [
-      "itm_8471d5c0-2cdd-4167-91cb-1191a416e259"
-    ],
+    "itemIds": ["itm_8471d5c0-2cdd-4167-91cb-1191a416e259"],
     "coverItemId": "itm_8471d5c0-2cdd-4167-91cb-1191a416e259"
   }
 ]

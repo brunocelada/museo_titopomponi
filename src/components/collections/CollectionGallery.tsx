@@ -8,20 +8,11 @@ import type {
   CollectionItem,
   CollectionItemType,
 } from "@/types/collection-item";
+import collectionItemTaxonomy from "@/config/collection-item-taxonomy.json";
 
 interface CollectionGalleryProps {
   items: CollectionItem[];
 }
-
-const typeLabels: Record<CollectionItemType, string> = {
-  artwork: "Obras de arte",
-  photograph: "Fotografías",
-  video: "Videos",
-  document: "Documentos",
-  audio: "Audios",
-  object: "Objetos históricos",
-  other: "Otros",
-};
 
 function normalizeText(value: string | undefined): string {
   return (value ?? "")
@@ -41,7 +32,12 @@ export default function CollectionGallery({ items }: CollectionGalleryProps) {
   const categories = useMemo(() => {
     return [...new Set(items.map((item) => item.category))]
       .filter(Boolean)
-      .sort((a, b) => a.localeCompare(b, "es"));
+      .sort((a, b) =>
+        collectionItemTaxonomy.categories[a].localeCompare(
+          collectionItemTaxonomy.categories[b],
+          "es",
+        ),
+      );
   }, [items]);
 
   // Filter collection items
@@ -51,9 +47,13 @@ export default function CollectionGallery({ items }: CollectionGalleryProps) {
     return items.filter((item) => {
       const matchesSearch =
         !normalizedSearch ||
-        [item.title, item.description, item.code, item.category].some((value) =>
-          normalizeText(value).includes(normalizedSearch),
-        );
+        [
+          item.title,
+          item.description,
+          item.code,
+          item.category,
+          collectionItemTaxonomy.categories[item.category],
+        ].some((value) => normalizeText(value).includes(normalizedSearch));
 
       const matchesType = selectedType === "all" || item.type === selectedType;
 
@@ -68,6 +68,35 @@ export default function CollectionGallery({ items }: CollectionGalleryProps) {
     item.media?.some((asset) => asset.type === "image"),
   )?.id;
 
+  // Group filtered items by category
+  const groupedItems = useMemo(() => {
+    const groups = new Map<CollectionItem["category"], CollectionItem[]>();
+
+    filteredItems.forEach((item) => {
+      const category = item.category || "other";
+
+      const existingItems = groups.get(category);
+
+      if (existingItems) {
+        existingItems.push(item);
+      } else {
+        groups.set(category, [item]);
+      }
+    });
+
+    return Array.from(groups.entries())
+      .map(([category, categoryItems]) => ({
+        category,
+        items: categoryItems,
+      }))
+      .sort((a, b) =>
+        collectionItemTaxonomy.categories[a.category].localeCompare(
+          collectionItemTaxonomy.categories[b.category],
+          "es",
+        ),
+      );
+  }, [filteredItems]);
+
   const hasActiveFilters =
     search.trim() !== "" ||
     selectedType !== "all" ||
@@ -80,7 +109,7 @@ export default function CollectionGallery({ items }: CollectionGalleryProps) {
   };
 
   return (
-    <section aria-label="Repositorio de colecciones" className="space-y-8">
+    <section aria-label="Elementos de la colección" className="space-y-8">
       {/* Search and filters */}
       {items.length > 0 && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -130,11 +159,13 @@ export default function CollectionGallery({ items }: CollectionGalleryProps) {
             >
               <option value="all">Todos los tipos</option>
 
-              {Object.entries(typeLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
+              {Object.entries(collectionItemTaxonomy.types).map(
+                ([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ),
+              )}
             </select>
           </div>
 
@@ -157,7 +188,7 @@ export default function CollectionGallery({ items }: CollectionGalleryProps) {
 
               {categories.map((category) => (
                 <option key={category} value={category}>
-                  {category}
+                  {collectionItemTaxonomy.categories[category]}
                 </option>
               ))}
             </select>
@@ -221,13 +252,39 @@ export default function CollectionGallery({ items }: CollectionGalleryProps) {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredItems.map((item) => (
-            <CollectionItemCard
-              key={item.id}
-              item={item}
-              isPriority={item.id === priorityItemId}
-            />
+        <div className="space-y-12">
+          {groupedItems.map(({ category, items: categoryItems }, index) => (
+            <section
+              key={category}
+              aria-labelledby={`collection-category-${index}`}
+              className="space-y-6"
+            >
+              {/* Category heading */}
+              <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
+                <h2
+                  id={`collection-category-${index}`}
+                  className="text-xl font-semibold text-tertiary sm:text-2xl"
+                >
+                  {collectionItemTaxonomy.categories[category]}
+                </h2>
+
+                <span className="shrink-0 text-xs text-foreground/55">
+                  {categoryItems.length}{" "}
+                  {categoryItems.length === 1 ? "elemento" : "elementos"}
+                </span>
+              </div>
+
+              {/* Category items */}
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {categoryItems.map((item) => (
+                  <CollectionItemCard
+                    key={item.id}
+                    item={item}
+                    isPriority={item.id === priorityItemId}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}

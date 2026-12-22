@@ -6,7 +6,7 @@
     "description": "Desc test",
     "publicationStatus": "published",
     "type": "other",
-    "category": "Otros",
+    "category": "other",
     "media": [
       {
         "id": "med_5368e7fc464cb801",
@@ -97,7 +97,7 @@
     "description": "PRUEBA PARA FORJA",
     "publicationStatus": "published",
     "type": "object",
-    "category": "Herramienta",
+    "category": "tool",
     "media": [
       {
         "id": "med_8b20c5a6bbf0b058",
@@ -120,7 +120,7 @@
     "description": "Prueba para garlopa",
     "publicationStatus": "published",
     "type": "object",
-    "category": "Herramienta",
+    "category": "tool",
     "media": [
       {
         "id": "med_00e1a518c3a8e12c",
@@ -143,7 +143,7 @@
     "description": "Prueb para autógena",
     "publicationStatus": "published",
     "type": "photograph",
-    "category": "Máquina",
+    "category": "machine",
     "media": [
       {
         "id": "med_67e441088ae9a193",
@@ -166,7 +166,7 @@
     "description": "Prueba para yunque",
     "publicationStatus": "published",
     "type": "photograph",
-    "category": "Máquina",
+    "category": "machine",
     "media": [
       {
         "id": "med_f0cfa4f14027c6e7",

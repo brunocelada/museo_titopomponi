@@ -26,79 +26,42 @@ import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { spawnSync } from "node:child_process";
 import { createLogger, runWithLogging } from "./lib/logger.mjs";
+import { createRequire } from "node:module";
+
+import {
+  CONTENT_CONFIG,
+  FILE_LIST_NAME,
+  MEDIA_EXTENSIONS,
+  MEDIA_FOLDERS,
+  ROOT_FOLDER_NAMES,
+  WEEKDAY_OPTIONS,
+} from "./config/create-content.config.mjs";
+
+const require = createRequire(import.meta.url);
+
+const COLLECTION_ITEM_TAXONOMY = require("../config/collection-item-taxonomy.json");
+
+const COLLECTION_ITEM_TYPES = Object.keys(COLLECTION_ITEM_TAXONOMY.types);
+
+const COLLECTION_ITEM_CATEGORIES = Object.keys(
+  COLLECTION_ITEM_TAXONOMY.categories,
+);
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
 const logger = createLogger("create-content");
+
+const TAXONOMY_FILE = path.join(
+  PROJECT_ROOT,
+  "config",
+  "collection-item-taxonomy.json",
+);
+const CATEGORY_KEY_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
 const ROOTS = {
-  content: path.join(PROJECT_ROOT, "content"),
-  media: path.join(PROJECT_ROOT, "media-library"),
+  content: path.join(PROJECT_ROOT, ROOT_FOLDER_NAMES.content),
+  media: path.join(PROJECT_ROOT, ROOT_FOLDER_NAMES.media),
 };
-
-const FILE_LIST_NAME = "files.txt";
-const MEDIA_FOLDERS = ["cover", "images", "videos", "audios", "documents"];
-const MEDIA_EXTENSIONS = {
-  image: new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"]),
-  video: new Set([".mp4", ".webm", ".ogv", ".mov"]),
-  audio: new Set([".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac"]),
-  document: new Set([".pdf", ".doc", ".docx", ".odt", ".txt", ".rtf"]),
-};
-
-/**
- * mediaKey indica dónde están los archivos originales.
- * contentKey indica dónde se guarda el descriptor.
- * Para CollectionItem se usa media-library/collections y content/collection-items.
- */
-const CONTENT_CONFIG = {
-  event: {
-    label: "Evento",
-    contentKey: "events",
-    mediaKey: "events",
-    descriptor: "event.json",
-    idPrefix: "evt",
-  },
-  exhibition: {
-    label: "Exposición",
-    contentKey: "exhibitions",
-    mediaKey: "exhibitions",
-    descriptor: "exhibition.json",
-    idPrefix: "exh",
-  },
-  "collection-item": {
-    label: "Elemento de colección",
-    contentKey: "collection-items",
-    mediaKey: "collections",
-    descriptor: "collection-item.json",
-    idPrefix: "itm",
-  },
-  collection: {
-    label: "Colección",
-    contentKey: "collections",
-    mediaKey: null,
-    descriptor: "collection.json",
-    idPrefix: "col",
-  },
-};
-
-const COLLECTION_ITEM_TYPES = [
-  "artwork",
-  "photograph",
-  "video",
-  "document",
-  "audio",
-  "object",
-  "other",
-];
-
-const WEEKDAY_OPTIONS = [
-  { value: "monday", label: "lunes" },
-  { value: "tuesday", label: "martes" },
-  { value: "wednesday", label: "miércoles" },
-  { value: "thursday", label: "jueves" },
-  { value: "friday", label: "viernes" },
-  { value: "saturday", label: "sábado" },
-  { value: "sunday", label: "domingo" },
-];
 
 function parseArguments(argv) {
   const parsed = {};
@@ -142,7 +105,7 @@ Opciones:
   --days            Días de recurrencia, ej. "2,4"
   --recurrence-until Fecha límite de una actividad recurrente (YYYY-MM-DD)
   --code       Código institucional o de inventario
-  --category   Categoría de un elemento de colección
+  --category   Categoría: ${COLLECTION_ITEM_CATEGORIES.join(", ")}
   --item-type  Tipo de elemento: ${COLLECTION_ITEM_TYPES.join(", ")}
   --help       Muestra esta ayuda
 
@@ -235,6 +198,111 @@ async function askWeekdaySelection(defaultValue = "") {
     return numbers
       .sort((a, b) => a - b)
       .map((number) => WEEKDAY_OPTIONS[number - 1].value);
+  }
+}
+
+async function addCollectionItemCategory() {
+  let key;
+
+  // Solicitar identificador interno.
+  while (true) {
+    key = (
+      await askRequired("Identificador interno en inglés (kebab-case)")
+    ).toLowerCase();
+
+    if (!CATEGORY_KEY_PATTERN.test(key)) {
+      console.log(
+        "Formato no válido. Usá minúsculas, números y guiones. Ejemplo: historic-picture.",
+      );
+      continue;
+    }
+
+    if (Object.hasOwn(COLLECTION_ITEM_TAXONOMY.categories, key)) {
+      console.log("Ese identificador ya existe.");
+      continue;
+    }
+
+    break;
+  }
+
+  // Solicitar etiqueta visible.
+  let label;
+
+  while (true) {
+    label = await askRequired("Nombre visible en español");
+
+    const alreadyExists = Object.values(
+      COLLECTION_ITEM_TAXONOMY.categories,
+    ).some(
+      (value) =>
+        value.localeCompare(label, "es", {
+          sensitivity: "base",
+        }) === 0,
+    );
+
+    if (alreadyExists) {
+      console.log("Ya existe una categoría con ese nombre.");
+      continue;
+    }
+
+    break;
+  }
+
+  // Actualizar la clasificación en memoria.
+  COLLECTION_ITEM_TAXONOMY.categories[key] = label;
+  COLLECTION_ITEM_CATEGORIES.push(key);
+
+  // Guardar la clasificación actualizada.
+  try {
+    await writeFile(
+      TAXONOMY_FILE,
+      `${JSON.stringify(COLLECTION_ITEM_TAXONOMY, null, 2)}\n`,
+      "utf8",
+    );
+  } catch (error) {
+    delete COLLECTION_ITEM_TAXONOMY.categories[key];
+    COLLECTION_ITEM_CATEGORIES.pop();
+
+    throw new Error(
+      `No se pudo actualizar collection-item-taxonomy.json: ${error.message}`,
+    );
+  }
+
+  console.log(`\nCategoría creada correctamente: ${label} (${key}).`);
+
+  return key;
+}
+
+async function askCategorySelection() {
+  console.log("\nCategorías disponibles:");
+
+  COLLECTION_ITEM_CATEGORIES.forEach((category, index) => {
+    const label = COLLECTION_ITEM_TAXONOMY.categories[category];
+
+    console.log(`  ${index + 1}. ${label}`);
+  });
+
+  const addOption = COLLECTION_ITEM_CATEGORIES.length + 1;
+
+  console.log(`  ${addOption}. Añadir nueva categoría`);
+
+  while (true) {
+    const answer = await ask("Seleccioná una opción");
+    const number = Number(answer);
+
+    if (
+      Number.isInteger(number) &&
+      number >= 1 &&
+      number <= COLLECTION_ITEM_CATEGORIES.length
+    ) {
+      return COLLECTION_ITEM_CATEGORIES[number - 1];
+    }
+
+    if (number === addOption) {
+      return await addCollectionItemCategory();
+    }
+
+    console.log("Selección no válida.");
   }
 }
 
@@ -649,15 +717,46 @@ async function collectRecordData(type, relativeDirectory = "") {
   }
 
   if (type === "collection-item") {
-    let itemType = options["item-type"];
+    let itemType =
+      typeof options["item-type"] === "string"
+        ? options["item-type"].trim()
+        : "";
+
     while (!COLLECTION_ITEM_TYPES.includes(itemType)) {
       console.log(`\nTipos disponibles: ${COLLECTION_ITEM_TYPES.join(", ")}`);
       itemType = await askRequired("Tipo de elemento");
+
       if (!COLLECTION_ITEM_TYPES.includes(itemType)) {
         console.log("Tipo no válido. Elegí uno de los tipos indicados.");
       }
     }
-    const category = await askRequired("Categoría", options.category || "");
+
+    if (options.category === true) {
+      throw new Error(
+        "--category requiere un identificador o nombre de categoría.",
+      );
+    }
+
+    const requestedCategory =
+      typeof options.category === "string" ? options.category.trim() : "";
+
+    const category = requestedCategory
+      ? COLLECTION_ITEM_CATEGORIES.find(
+          (key) =>
+            key.toLowerCase() === requestedCategory.toLowerCase() ||
+            COLLECTION_ITEM_TAXONOMY.categories[key].localeCompare(
+              requestedCategory,
+              "es",
+              { sensitivity: "base" },
+            ) === 0,
+        )
+      : await askCategorySelection();
+
+    if (!category) {
+      throw new Error(
+        `Categoría no válida. Opciones disponibles: ${COLLECTION_ITEM_CATEGORIES.join(", ")}.`,
+      );
+    }
     const date = options.date
       ? await askDate("Fecha del elemento (YYYY-MM-DD)", options.date)
       : await askDate("Fecha del elemento (opcional, YYYY-MM-DD)", "", true);

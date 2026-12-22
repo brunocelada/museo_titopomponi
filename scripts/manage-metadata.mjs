@@ -28,32 +28,19 @@ import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { createLogger, runWithLogging } from "./lib/logger.mjs";
 
+import {
+  CONTENT_CONFIG,
+  ROOT_FOLDER_NAMES,
+} from "./config/create-content.config.mjs";
+
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "..");
-const CONTENT_ROOT = path.join(PROJECT_ROOT, "content");
-const MEDIA_ROOT = path.join(PROJECT_ROOT, "media-library");
-const logger = createLogger("manage-metadata");
 
-const CONFIG = {
-  event: {
-    contentKey: "events",
-    mediaKey: "events",
-    descriptor: "event.json",
-    label: "Evento",
-  },
-  exhibition: {
-    contentKey: "exhibitions",
-    mediaKey: "exhibitions",
-    descriptor: "exhibition.json",
-    label: "Exposición",
-  },
-  "collection-item": {
-    contentKey: "collection-items",
-    mediaKey: "collections",
-    descriptor: "collection-item.json",
-    label: "Elemento de colección",
-  },
-};
+const CONTENT_ROOT = path.join(PROJECT_ROOT, ROOT_FOLDER_NAMES.content);
+
+const MEDIA_ROOT = path.join(PROJECT_ROOT, ROOT_FOLDER_NAMES.media);
+
+const logger = createLogger("manage-metadata");
 
 function parseArguments(argv) {
   const parsed = {};
@@ -152,20 +139,34 @@ async function writeJsonAtomic(filePath, data) {
 }
 
 async function chooseType() {
+  const availableTypes = Object.entries(CONTENT_CONFIG).filter(
+    ([, config]) => config.mediaKey,
+  );
+
   console.log("\n¿Qué tipo de contenido querés administrar?");
-  console.log("  1. Eventos");
-  console.log("  2. Exposiciones");
-  console.log("  3. Elementos de colección");
+
+  availableTypes.forEach(([, config], index) => {
+    console.log(`  ${index + 1}. ${config.pluralLabel}`);
+  });
+
   while (true) {
-    const answer = await ask("Seleccioná 1, 2 o 3");
-    const type = { 1: "event", 2: "exhibition", 3: "collection-item" }[answer];
-    if (type) return type;
+    const answer = await ask("Seleccioná una opción");
+    const number = Number(answer);
+
+    if (
+      Number.isInteger(number) &&
+      number >= 1 &&
+      number <= availableTypes.length
+    ) {
+      return availableTypes[number - 1][0];
+    }
+
     console.log("Opción no válida.");
   }
 }
 
 async function discoverRecords(type) {
-  const config = CONFIG[type];
+  const config = CONTENT_CONFIG[type];
   const contentTypeRoot = path.join(CONTENT_ROOT, config.contentKey);
   const mediaTypeRoot = path.join(MEDIA_ROOT, config.mediaKey);
   const records = [];
@@ -489,7 +490,10 @@ async function main() {
     }
 
     const type = options.type || (await chooseType());
-    if (!Object.hasOwn(CONFIG, type)) {
+    if (
+      !Object.hasOwn(CONTENT_CONFIG, type) ||
+      !CONTENT_CONFIG[type].mediaKey
+    ) {
       throw new Error(
         "Tipo desconocido. Usá event, exhibition o collection-item.",
       );

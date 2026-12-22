@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { collectionItems } from "@/data/collection-items";
-import type { CollectionItemType } from "@/types/collection-item";
+import collectionItemTaxonomy from "@/config/collection-item-taxonomy.json";
 
 import { ArrowLeft } from "lucide-react";
 import MediaGallery from "@/components/media/MediaGallery";
@@ -11,16 +11,6 @@ import MediaGallery from "@/components/media/MediaGallery";
 interface CollectionItemPageProps {
   params: Promise<{ id: string }>;
 }
-
-const typeLabels: Record<CollectionItemType, string> = {
-  artwork: "Obra de arte",
-  photograph: "Fotografía",
-  video: "Video",
-  document: "Documento",
-  audio: "Audio",
-  object: "Objeto histórico",
-  other: "Otro",
-};
 
 function getCollectionItem(id: string) {
   return collectionItems.find(
@@ -88,7 +78,7 @@ export default async function CollectionItemPage({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <span className="rounded-md bg-secondary/10 px-3 py-1 text-xs font-semibold text-secondary">
-                {typeLabels[item.type]}
+                {collectionItemTaxonomy.types[item.type]}
               </span>
 
               {item.code && (
@@ -150,7 +140,7 @@ export default async function CollectionItemPage({
                   Categoría
                 </dt>
                 <dd className="mt-1 text-sm text-foreground">
-                  {item.category}
+                  {collectionItemTaxonomy.categories[item.category]}
                 </dd>
               </div>
 
@@ -159,7 +149,7 @@ export default async function CollectionItemPage({
                   Tipo
                 </dt>
                 <dd className="mt-1 text-sm text-foreground">
-                  {typeLabels[item.type]}
+                  {collectionItemTaxonomy.types[item.type]}
                 </dd>
               </div>
 

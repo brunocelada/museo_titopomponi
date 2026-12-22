@@ -20,36 +20,14 @@ import { stdin as input, stdout as output } from "node:process";
 import { EOL } from "node:os";
 import { createLogger, runWithLogging } from "./lib/logger.mjs";
 
-const FILE_LIST_NAME = "files.txt";
+import {
+  ALL_ALLOWED_EXTENSIONS,
+  FILE_LIST_NAME,
+  MEDIA_EXTENSIONS,
+  MEDIA_FOLDERS,
+} from "./config/create-content.config.mjs";
+
 const logger = createLogger("generate-files-list");
-
-// Deben coincidir con las carpetas y extensiones admitidas por create-content.mjs.
-const MEDIA_FOLDERS = ["cover", "images", "videos", "audios", "documents"];
-
-const MEDIA_EXTENSIONS = new Set([
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".webp",
-  ".avif",
-  ".gif",
-  ".mp4",
-  ".webm",
-  ".ogv",
-  ".mov",
-  ".mp3",
-  ".wav",
-  ".ogg",
-  ".m4a",
-  ".aac",
-  ".flac",
-  ".pdf",
-  ".doc",
-  ".docx",
-  ".odt",
-  ".txt",
-  ".rtf",
-]);
 
 const IGNORED_NAMES = new Set([
   FILE_LIST_NAME.toLowerCase(),
@@ -155,7 +133,10 @@ async function collectFiles(rootDirectory) {
       const relativePath = toPosixPath(path.relative(rootDirectory, fullPath));
       const extension = path.extname(entry.name).toLowerCase();
 
-      if (!MEDIA_EXTENSIONS.has(extension)) {
+      if (
+        !ALL_ALLOWED_EXTENSIONS.has(extension) ||
+        (topFolder === "cover" && !MEDIA_EXTENSIONS.image.has(extension))
+      ) {
         skipped.push(relativePath);
         continue;
       }

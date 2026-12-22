@@ -46,77 +46,36 @@ import { createLogger, runWithLogging } from "./lib/logger.mjs";
 // 1. Configuración general
 // -----------------------------------------------------------------------------
 
+import {
+  ALL_ALLOWED_EXTENSIONS,
+  COLLECTION_ITEM_CATEGORIES,
+  COLLECTION_ITEM_TYPES,
+  CONTENT_CONFIG,
+  EVENT_WEEKDAYS,
+  MEDIA_EXTENSIONS,
+  MEDIA_FOLDERS,
+  ROOT_FOLDER_NAMES,
+} from "./config/create-content.config.mjs";
+
 const SCRIPT_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(SCRIPT_DIRECTORY, "..");
 const logger = createLogger("sync-content");
 
 const PATHS = {
-  content: path.join(PROJECT_ROOT, "content"),
-  mediaLibrary: path.join(PROJECT_ROOT, "media-library"),
-  publicMedia: path.join(PROJECT_ROOT, "public", "media"),
-  generated: path.join(PROJECT_ROOT, "src", "data", "generated"),
+  content: path.join(PROJECT_ROOT, ROOT_FOLDER_NAMES.content),
+  mediaLibrary: path.join(PROJECT_ROOT, ROOT_FOLDER_NAMES.media),
+  publicMedia: path.join(PROJECT_ROOT, ROOT_FOLDER_NAMES.publicMedia),
+  generated: path.join(PROJECT_ROOT, ROOT_FOLDER_NAMES.generated),
 };
 
-/**
- * Relaciona cada entidad con su descriptor y JSON generado.
- * `mediaKey` permite que CollectionItem mantenga sus descriptores en
- * content/collection-items, mientras sus archivos originales viven en
- * media-library/collections con la misma ruta relativa.
- */
-const CONTENT_TYPES = [
-  {
-    key: "events",
-    mediaKey: "events",
-    usesMedia: true,
-    label: "eventos",
-    descriptorFile: "event.json",
-    generatedFile: "events.json",
-  },
-  {
-    key: "exhibitions",
-    mediaKey: "exhibitions",
-    usesMedia: true,
-    label: "exposiciones",
-    descriptorFile: "exhibition.json",
-    generatedFile: "exhibitions.json",
-  },
-  {
-    key: "collections",
-    mediaKey: null,
-    usesMedia: false,
-    label: "colecciones",
-    descriptorFile: "collection.json",
-    generatedFile: "collections.json",
-  },
-  {
-    key: "collection-items",
-    mediaKey: "collections",
-    usesMedia: true,
-    label: "elementos de colección",
-    descriptorFile: "collection-item.json",
-    generatedFile: "collection-items.json",
-  },
-];
-
-const MEDIA_EXTENSIONS = {
-  image: new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"]),
-  video: new Set([".mp4", ".webm", ".ogv", ".mov"]),
-  audio: new Set([".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac"]),
-  document: new Set([".pdf", ".doc", ".docx", ".odt", ".txt", ".rtf"]),
-};
-
-const ALL_ALLOWED_EXTENSIONS = new Set(
-  Object.values(MEDIA_EXTENSIONS).flatMap((extensions) => [...extensions]),
-);
-const EVENT_WEEKDAYS = new Set([
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-  "sunday",
-]);
+const CONTENT_TYPES = Object.values(CONTENT_CONFIG).map((config) => ({
+  key: config.contentKey,
+  mediaKey: config.mediaKey,
+  usesMedia: Boolean(config.mediaKey),
+  label: config.pluralLabel,
+  descriptorFile: config.descriptor,
+  generatedFile: config.generatedFile,
+}));
 
 const args = new Set(process.argv.slice(2));
 const isDryRun = args.has("--dry-run");
@@ -617,32 +576,27 @@ function validateRecord(record, errors) {
   }
 
   if (config.key === "collection-items") {
-    const allowedTypes = [
-      "artwork",
-      "photograph",
-      "video",
-      "document",
-      "audio",
-      "object",
-      "other",
-    ];
     if (isPublished || data.type !== undefined) {
-      if (!allowedTypes.includes(data.type)) {
+      if (
+        typeof data.type !== "string" ||
+        !COLLECTION_ITEM_TYPES.includes(data.type)
+      ) {
         errors.push(
-          `${context}: 'type' debe ser uno de: ${allowedTypes.join(", ")}.`,
+          `${context}: 'type' debe ser uno de: ${COLLECTION_ITEM_TYPES.join(", ")}.`,
         );
         valid = false;
       }
     }
+
     if (isPublished || data.category !== undefined) {
-      if (!requireString(data.category, "category", context, errors))
+      if (!requireString(data.category, "category", context, errors)) {
         valid = false;
-    }
-    if (data.date !== undefined && !isValidDateString(data.date)) {
-      errors.push(
-        `${context}: 'date', si se proporciona, debe tener formato YYYY-MM-DD.`,
-      );
-      valid = false;
+      } else if (!COLLECTION_ITEM_CATEGORIES.includes(data.category)) {
+        errors.push(
+          `${context}: 'category' debe ser uno de: ${COLLECTION_ITEM_CATEGORIES.join(", ")}.`,
+        );
+        valid = false;
+      }
     }
   }
 
@@ -767,6 +721,13 @@ function validateManifestFilePath(filePath, context, errors) {
   ) {
     errors.push(
       `${context}: la ruta '${filePath}' contiene segmentos no permitidos.`,
+    );
+    return null;
+  }
+
+  if (!MEDIA_FOLDERS.includes(segments[0])) {
+    errors.push(
+      `${context}: '${filePath}' debe estar dentro de: ${MEDIA_FOLDERS.join(", ")}.`,
     );
     return null;
   }
@@ -896,6 +857,10 @@ async function readPublishManifest(record, errors, warnings) {
       errors.push(
         `${assetContext}: extensión no admitida para '${relativeFile}'. Extensiones permitidas: ${[...ALL_ALLOWED_EXTENSIONS].join(", ")}.`,
       );
+      continue;
+    }
+    if (relativeFile.startsWith("cover/") && extensionType !== "image") {
+      errors.push(`${assetContext}: cover/ solo puede contener imágenes.`);
       continue;
     }
 
