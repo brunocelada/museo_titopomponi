@@ -40,10 +40,24 @@ function formatDate(date: string): string {
   }).format(parsedDate);
 }
 
+type ExhibitionImage = NonNullable<Exhibition["coverImage"]>;
+
+function getExhibitionImage(
+  exhibition: Exhibition,
+): ExhibitionImage | undefined {
+  if (exhibition.coverImage) return exhibition.coverImage;
+
+  return exhibition.media?.find(
+    (asset): asset is ExhibitionImage => asset.type === "image",
+  );
+}
+
 export default function ExhibitionCard({ exhibition }: ExhibitionCardProps) {
   const dateLabel = exhibition.endDate
     ? `Del ${formatDate(exhibition.startDate)} al ${formatDate(exhibition.endDate)}`
     : `Desde el ${formatDate(exhibition.startDate)}`;
+
+  const image = getExhibitionImage(exhibition);
 
   return (
     <Link
@@ -53,10 +67,10 @@ export default function ExhibitionCard({ exhibition }: ExhibitionCardProps) {
       <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-background transition-shadow duration-300 group-hover:shadow-lg">
         {/* Cover image */}
         <div className="relative aspect-[16/9] overflow-hidden bg-surface">
-          {exhibition.coverImage ? (
+          {image ? (
             <Image
-              src={exhibition.coverImage.src}
-              alt={exhibition.coverImage.alt}
+              src={image.src}
+              alt={image.alt || exhibition.title}
               fill
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               className="object-cover transition-transform duration-500 group-hover:scale-105"

@@ -14,12 +14,17 @@ export default function ExhibitionsPage() {
   const activeExhibitions = exhibitions
     .filter(
       (exhibition) =>
-        exhibition.status === "current" || exhibition.status === "upcoming",
+        exhibition.publicationStatus === "published" &&
+        (exhibition.status === "current" || exhibition.status === "upcoming"),
     )
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 
   const pastExhibitions = exhibitions
-    .filter((exhibition) => exhibition.status === "past")
+    .filter(
+      (exhibition) =>
+        exhibition.publicationStatus === "published" &&
+        exhibition.status === "past",
+    )
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
 
   return (
@@ -38,7 +43,7 @@ export default function ExhibitionsPage() {
       {/* Current and upcoming exhibitions */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <SectionTitle
-          title="Exposiciones actuales"
+          title="Exposiciones actuales y próximas"
           description="Conocé las muestras que podés visitar y las próximas propuestas del museo."
         />
 

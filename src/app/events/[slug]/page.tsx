@@ -13,7 +13,7 @@ import {
 import { events } from "@/data/events";
 import type { Event, EventStatus, EventWeekday } from "@/types/event";
 import type { MediaAsset } from "@/types/media";
-import EventMedia from "@/components/events/EventMedia";
+import MediaGallery from "@/components/media/MediaGallery";
 
 // -----------------------------------------------------------------------------
 // 1. Helpers
@@ -404,7 +404,7 @@ export default async function EventDetailPage({ params }: EventPageProps) {
           </p>
         </div>
 
-        <EventMedia media={media} />
+        <MediaGallery media={media} />
       </section>
 
       {/* Return to events */}

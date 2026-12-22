@@ -14,7 +14,7 @@ import {
 import type { MediaAsset } from "@/types/media";
 import MediaViewer from "@/components/media/MediaViewer";
 
-interface EventMediaProps {
+interface MediaGalleryProps {
   media: MediaAsset[];
 }
 
@@ -33,7 +33,7 @@ function getFileName(src: string): string {
   }
 }
 
-export default function EventMedia({ media }: EventMediaProps) {
+export default function MediaGallery({ media }: MediaGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   const indexedMedia: IndexedMedia[] = media.map((asset, index) => ({
@@ -91,8 +91,8 @@ export default function EventMedia({ media }: EventMediaProps) {
         </p>
 
         <p className="mt-2 text-sm text-foreground/65">
-          Próximamente incorporaremos fotografías y otros materiales de esta
-          actividad.
+          Los registros multimedia de esta publicación estarán disponibles
+          próximamente.
         </p>
       </div>
     );
@@ -121,26 +121,26 @@ export default function EventMedia({ media }: EventMediaProps) {
                   key={image.id}
                   className="overflow-hidden rounded-xl border border-border bg-background"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedIndex(index)}
-                    aria-label={`Ampliar fotografía: ${image.caption || image.alt}`}
-                    className="group relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden bg-surface"
-                  >
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface">
                     <Image
                       src={image.src}
                       alt={image.alt}
                       fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) calc(50vw - 2rem), 410px"
+                      className="object-cover transition-transform duration-500"
                     />
 
-                    <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
-                      <span className="rounded-full bg-black/50 px-4 py-2 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIndex(index)}
+                      aria-label={`Ampliar fotografía: ${image.caption || image.alt}`}
+                      className="group absolute inset-0 z-10 flex cursor-zoom-in items-center justify-center bg-black/0 transition-colors hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-white"
+                    >
+                      <span className="rounded-full bg-black/50 px-4 py-2 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                         Ampliar fotografía
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                  </div>
 
                   {image.caption && (
                     <figcaption className="p-4 text-sm leading-relaxed text-foreground/70">
@@ -173,34 +173,36 @@ export default function EventMedia({ media }: EventMediaProps) {
                   key={video.id}
                   className="overflow-hidden rounded-xl border border-border bg-background"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedIndex(index)}
-                    aria-label={`Reproducir video: ${video.caption || "Video"}`}
-                    className="group relative flex aspect-video w-full items-center justify-center overflow-hidden bg-black"
-                  >
+                  <div className="relative aspect-video w-full overflow-hidden bg-black">
                     {video.poster ? (
                       <Image
                         src={video.poster}
                         alt=""
                         fill
-                        sizes="(max-width: 768px) 100vw, 50vw"
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        sizes="(max-width: 768px) calc(100vw - 2rem), (max-width: 1280px) calc(50vw - 1.5rem), 600px"
+                        className="object-cover"
                       />
                     ) : (
-                      <Video
-                        size={48}
-                        strokeWidth={1.2}
-                        className="text-white/60"
-                      />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <Video
+                          size={48}
+                          strokeWidth={1.2}
+                          className="text-white/60"
+                        />
+                      </div>
                     )}
 
-                    <span className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover:bg-black/45">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIndex(index)}
+                      aria-label={`Reproducir video: ${video.caption || "Video"}`}
+                      className="group absolute inset-0 z-10 flex items-center justify-center bg-black/25 transition-colors hover:bg-black/45 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-white"
+                    >
                       <span className="flex size-14 items-center justify-center rounded-full bg-white/90 text-primary transition-transform group-hover:scale-110">
                         <Play size={24} fill="currentColor" />
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                  </div>
 
                   {video.caption && (
                     <figcaption className="p-4 text-sm text-foreground/70">

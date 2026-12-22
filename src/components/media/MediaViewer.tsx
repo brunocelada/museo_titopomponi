@@ -199,9 +199,10 @@ export default function MediaViewer({
           showNext();
         }
       }}
-      className="fixed inset-0 m-0 flex h-dvh w-screen max-h-none max-w-none flex-col overflow-y-auto border-0 bg-black/95 p-0 text-white"
+      className="fixed inset-0 m-0 flex h-dvh w-screen max-h-none max-w-none 
+      flex-col overflow-hidden border-0 bg-black/95 p-0 text-white"
     >
-      <div className="flex min-h-full w-full flex-col">
+      <div className="flex h-full min-h-0 w-full flex-col">
         {/* Header */}
         <header className="flex shrink-0 items-start justify-between gap-4 px-4 py-4 sm:px-8">
           <div className="min-w-0">
@@ -231,7 +232,7 @@ export default function MediaViewer({
         </header>
 
         {/* Media content */}
-        <div className="relative flex min-h-[50vh] flex-1 items-center justify-center px-4 py-4 sm:px-16">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 py-4 sm:px-16">
           {/* Previous resource */}
           {canNavigate && (
             <button
@@ -244,15 +245,15 @@ export default function MediaViewer({
             </button>
           )}
 
-          <div className="flex h-full w-full max-w-6xl items-center justify-center">
+          <div className="flex h-full min-h-0 w-full max-w-6xl items-center justify-center">
             {/* Image */}
             {activeAsset.type === "image" && (
-              <div className="relative h-[65dvh] w-full">
+              <div className="relative h-full min-h-[180px] max-h-full w-full">
                 <Image
                   src={activeAsset.src}
                   alt={activeAsset.alt || assetTitle}
                   fill
-                  sizes="100vw"
+                  sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) calc(100vw - 8rem), 1152px"
                   className="object-contain"
                 />
               </div>
@@ -266,7 +267,7 @@ export default function MediaViewer({
                 playsInline
                 preload="metadata"
                 poster={activeAsset.poster}
-                className="max-h-[70dvh] w-full bg-black object-contain"
+                className="max-h-full max-w-full w-full bg-black object-contain"
               >
                 <source src={activeAsset.src} />
                 Tu navegador no admite la reproducción de videos.
@@ -304,7 +305,7 @@ export default function MediaViewer({
                 key={activeAsset.id}
                 src={activeAsset.src}
                 title={assetTitle}
-                className="h-[70dvh] w-full rounded-lg bg-white"
+                className="h-full max-h-full w-full rounded-lg bg-white"
               />
             )}
 

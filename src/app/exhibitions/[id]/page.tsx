@@ -10,7 +10,10 @@ import CollectionItemCard from "@/components/collections/CollectionItemCard";
 import { exhibitions } from "@/data/exhibitions";
 import { collectionItems } from "@/data/collection-items";
 
-import type { ExhibitionStatus } from "@/types/exhibition";
+import type { Exhibition, ExhibitionStatus } from "@/types/exhibition";
+
+import type { MediaAsset } from "@/types/media";
+import MediaGallery from "@/components/media/MediaGallery";
 
 interface ExhibitionPageProps {
   params: Promise<{ id: string }>;
@@ -29,7 +32,21 @@ const statusStyles: Record<ExhibitionStatus, string> = {
 };
 
 function getExhibition(id: string) {
-  return exhibitions.find((exhibition) => exhibition.id === id);
+  return exhibitions.find(
+    (exhibition) =>
+      exhibition.id === id && exhibition.publicationStatus === "published",
+  );
+}
+
+function getExhibitionPreviewImage(exhibition: Exhibition) {
+  if (exhibition.coverImage) {
+    return exhibition.coverImage;
+  }
+
+  return exhibition.media?.find(
+    (asset): asset is Extract<MediaAsset, { type: "image" }> =>
+      asset.type === "image",
+  );
 }
 
 function formatDate(date: string): string {
@@ -75,6 +92,9 @@ export default async function ExhibitionPage({ params }: ExhibitionPageProps) {
     notFound();
   }
 
+  const previewImage = getExhibitionPreviewImage(exhibition);
+  const media = exhibition.media ?? [];
+
   // Find related collection items
   const relatedItems = (exhibition.relatedCollectionItemIds ?? []).flatMap(
     (itemId) => {
@@ -82,7 +102,7 @@ export default async function ExhibitionPage({ params }: ExhibitionPageProps) {
         (collectionItem) => collectionItem.id === itemId,
       );
 
-      return item ? [item] : [];
+      return item && item.publicationStatus === "published" ? [item] : [];
     },
   );
 
@@ -111,9 +131,11 @@ export default async function ExhibitionPage({ params }: ExhibitionPageProps) {
                 {statusLabels[exhibition.status]}
               </span>
 
-              <span className="text-xs text-foreground/60">
-                Código: {exhibition.code}
-              </span>
+              {exhibition.code && (
+                <span className="text-xs text-foreground/60">
+                  Código: {exhibition.code}
+                </span>
+              )}
             </div>
 
             <h1 className="max-w-4xl text-3xl font-bold tracking-tight text-tertiary sm:text-4xl lg:text-5xl">
@@ -132,11 +154,11 @@ export default async function ExhibitionPage({ params }: ExhibitionPageProps) {
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[2fr_1fr]">
           {/* Cover image */}
           <div>
-            {exhibition.coverImage ? (
+            {previewImage ? (
               <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-surface">
                 <Image
-                  src={exhibition.coverImage.src}
-                  alt={exhibition.coverImage.alt}
+                  src={previewImage.src}
+                  alt={previewImage.alt || exhibition.title}
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 66vw"
@@ -151,9 +173,9 @@ export default async function ExhibitionPage({ params }: ExhibitionPageProps) {
               </div>
             )}
 
-            {exhibition.coverImage?.caption && (
+            {previewImage?.caption && (
               <p className="mt-3 text-sm text-foreground/60">
-                {exhibition.coverImage.caption}
+                {previewImage.caption}
               </p>
             )}
           </div>
@@ -191,7 +213,15 @@ export default async function ExhibitionPage({ params }: ExhibitionPageProps) {
 
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wider text-foreground/55">
-                  Elementos relacionados
+                  Recursos multimedia
+                </dt>
+
+                <dd className="mt-2 text-sm text-foreground">{media.length}</dd>
+              </div>
+
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-foreground/55">
+                  Elementos del catálogo relacionados
                 </dt>
 
                 <dd className="mt-2 text-sm text-foreground">
@@ -202,6 +232,28 @@ export default async function ExhibitionPage({ params }: ExhibitionPageProps) {
           </aside>
         </div>
       </section>
+
+      {/* Exhibition media gallery */}
+      {media.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+          <div className="mb-10 max-w-3xl">
+            <p className="mb-2 text-sm font-semibold uppercase tracking-widest text-secondary">
+              Archivo y patrimonio
+            </p>
+
+            <h2 className="text-3xl font-semibold tracking-tight text-tertiary sm:text-4xl">
+              Registro de la exposición
+            </h2>
+
+            <p className="mt-3 text-base leading-relaxed text-foreground/70">
+              Fotografías, videos, documentos y otros materiales relacionados
+              con esta exposición.
+            </p>
+          </div>
+
+          <MediaGallery media={media} />
+        </section>
+      )}
 
       {/* Related collection items */}
       {relatedItems.length > 0 && (
