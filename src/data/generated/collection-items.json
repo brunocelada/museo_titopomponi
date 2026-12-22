@@ -89,5 +89,97 @@
         "src": "/media/collections/2026-test/videos/Holland%20-%20Maestros.mp4"
       }
     ]
+  },
+  {
+    "id": "itm_bec30811-e934-4c0a-85e6-e3d7b9cd25dc",
+    "slug": "forja",
+    "title": "Forja",
+    "description": "PRUEBA PARA FORJA",
+    "publicationStatus": "published",
+    "type": "object",
+    "category": "Herramienta",
+    "media": [
+      {
+        "id": "med_8b20c5a6bbf0b058",
+        "type": "image",
+        "src": "/media/collections/2025-herramientas/forja/images/cerrado%20por%20vacaciones.jpg",
+        "alt": "Imagen de la colección"
+      },
+      {
+        "id": "med_a11062cbebe618ce",
+        "type": "image",
+        "src": "/media/collections/2025-herramientas/forja/images/requisitos%20Instituto.png",
+        "alt": "Imagen de la colección"
+      }
+    ]
+  },
+  {
+    "id": "itm_35d3e26a-d957-40bb-aec1-b57f87070170",
+    "slug": "garlopa",
+    "title": "Garlopa",
+    "description": "Prueba para garlopa",
+    "publicationStatus": "published",
+    "type": "object",
+    "category": "Herramienta",
+    "media": [
+      {
+        "id": "med_00e1a518c3a8e12c",
+        "type": "image",
+        "src": "/media/collections/2025-herramientas/garlopa/images/cerrado%20por%20vacaciones.jpg",
+        "alt": "Imagen de la colección"
+      },
+      {
+        "id": "med_f9260347c070ec13",
+        "type": "image",
+        "src": "/media/collections/2025-herramientas/garlopa/images/requisitos%20Instituto.png",
+        "alt": "Imagen de la colección"
+      }
+    ]
+  },
+  {
+    "id": "itm_47c96438-3d15-44f0-b823-dbe5a49cd762",
+    "slug": "soldadora-autogena",
+    "title": "Soldadora Autogena",
+    "description": "Prueb para autógena",
+    "publicationStatus": "published",
+    "type": "photograph",
+    "category": "Máquina",
+    "media": [
+      {
+        "id": "med_67e441088ae9a193",
+        "type": "image",
+        "src": "/media/collections/2025-herramientas/soldadora-autogena/images/cerrado%20por%20vacaciones.jpg",
+        "alt": "Imagen de la colección"
+      },
+      {
+        "id": "med_e86e32d7736fddd0",
+        "type": "image",
+        "src": "/media/collections/2025-herramientas/soldadora-autogena/images/requisitos%20Instituto.png",
+        "alt": "Imagen de la colección"
+      }
+    ]
+  },
+  {
+    "id": "itm_c1e7ca26-88e0-4069-b04d-5a0a4bec842e",
+    "slug": "yunque",
+    "title": "Yunque",
+    "description": "Prueba para yunque",
+    "publicationStatus": "published",
+    "type": "photograph",
+    "category": "Máquina",
+    "media": [
+      {
+        "id": "med_f0cfa4f14027c6e7",
+        "type": "image",
+        "src": "/media/collections/2025-herramientas/yunque/images/cerrado%20por%20vacaciones.jpg",
+        "alt": "Imagen de la colección"
+      },
+      {
+        "id": "med_3101856f8a0da894",
+        "type": "image",
+        "src": "/media/collections/2025-herramientas/yunque/images/requisitos%20Instituto.png",
+        "alt": "Imagen de la colección"
+      }
+    ]
   }
 ]
