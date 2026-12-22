@@ -64,6 +64,10 @@ export default function CollectionGallery({ items }: CollectionGalleryProps) {
     });
   }, [items, search, selectedType, selectedCategory]);
 
+  const priorityItemId = filteredItems.find((item) =>
+    item.media?.some((asset) => asset.type === "image"),
+  )?.id;
+
   const hasActiveFilters =
     search.trim() !== "" ||
     selectedType !== "all" ||
@@ -219,7 +223,11 @@ export default function CollectionGallery({ items }: CollectionGalleryProps) {
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filteredItems.map((item) => (
-            <CollectionItemCard key={item.id} item={item} />
+            <CollectionItemCard
+              key={item.id}
+              item={item}
+              isPriority={item.id === priorityItemId}
+            />
           ))}
         </div>
       )}

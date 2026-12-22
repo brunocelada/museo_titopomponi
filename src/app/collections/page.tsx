@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 
 import SectionTitle from "@/components/ui/SectionTitle";
-import CollectionGallery from "@/components/collections/CollectionGallery";
+import CollectionCard from "@/components/collections/CollectionCard";
+import { collections } from "@/data/collections";
 import { collectionItems } from "@/data/collection-items";
+import type { CollectionItem } from "@/types/collection-item";
 
 export const metadata: Metadata = {
   title: "Colecciones",
@@ -11,6 +13,24 @@ export const metadata: Metadata = {
 };
 
 export default function CollectionsPage() {
+  const publishedItems = collectionItems.filter(
+    (item) => item.publicationStatus === "published",
+  );
+
+  const itemsById = new Map(publishedItems.map((item) => [item.id, item]));
+
+  const publishedCollections = collections
+    .filter((collection) => collection.publicationStatus === "published")
+    .sort((a, b) => a.title.localeCompare(b.title, "es"));
+
+  const collectionCards = publishedCollections.map((collection) => {
+    const items = collection.itemIds
+      .map((itemId) => itemsById.get(itemId))
+      .filter((item): item is CollectionItem => item !== undefined);
+
+    return { collection, items };
+  });
+
   return (
     <main className="min-h-full">
       {/* Page introduction */}
@@ -26,7 +46,29 @@ export default function CollectionsPage() {
 
       {/* Collection gallery */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <CollectionGallery items={collectionItems} />
+        {collectionCards.length > 0 ? (
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+            {collectionCards.map(({ collection, items }, index) => (
+              <CollectionCard
+                key={collection.id}
+                collection={collection}
+                items={items}
+                isPriority={index === 0}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-lg border border-border bg-surface px-6 py-16 text-center">
+            <h3 className="text-xl font-semibold text-tertiary">
+              Colecciones en preparación
+            </h3>
+
+            <p className="mt-3 text-sm leading-relaxed text-foreground/70">
+              Próximamente incorporaremos nuevas colecciones al archivo
+              histórico del museo.
+            </p>
+          </div>
+        )}
       </section>
     </main>
   );

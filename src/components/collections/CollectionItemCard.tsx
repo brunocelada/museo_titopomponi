@@ -7,6 +7,7 @@ import type { MediaAsset } from "@/types/media";
 
 interface CollectionItemCardProps {
   item: CollectionItem;
+  isPriority?: boolean;
 }
 
 const typeLabels: Record<CollectionItem["type"], string> = {
@@ -19,7 +20,10 @@ const typeLabels: Record<CollectionItem["type"], string> = {
   other: "Otro",
 };
 
-export default function CollectionItemCard({ item }: CollectionItemCardProps) {
+export default function CollectionItemCard({
+  item,
+  isPriority = false,
+}: CollectionItemCardProps) {
   const coverImage = item.media?.find(
     (asset): asset is Extract<MediaAsset, { type: "image" }> =>
       asset.type === "image",
@@ -27,7 +31,7 @@ export default function CollectionItemCard({ item }: CollectionItemCardProps) {
 
   return (
     <Link
-      href={`/collections/${item.id}`}
+      href={`/collections/items/${item.id}`}
       className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-4"
     >
       <article className="h-full overflow-hidden rounded-xl border border-border bg-background transition-shadow duration-300 group-hover:shadow-lg">
@@ -38,6 +42,8 @@ export default function CollectionItemCard({ item }: CollectionItemCardProps) {
               src={coverImage.src}
               alt={coverImage.alt}
               fill
+              loading={isPriority ? "eager" : "lazy"}
+              fetchPriority={isPriority ? "high" : "auto"}
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />

@@ -16,6 +16,7 @@ import MediaViewer from "@/components/media/MediaViewer";
 
 interface MediaGalleryProps {
   media: MediaAsset[];
+  priorityImageCount?: number;
 }
 
 type IndexedMedia = {
@@ -33,10 +34,21 @@ function getFileName(src: string): string {
   }
 }
 
-export default function MediaGallery({ media }: MediaGalleryProps) {
+export default function MediaGallery({
+  media,
+  priorityImageCount = 0,
+}: MediaGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
-  const indexedMedia: IndexedMedia[] = media.map((asset, index) => ({
+  // Order resources according to their visual presentation.
+  const orderedMedia: MediaAsset[] = [
+    ...media.filter((asset) => asset.type === "image"),
+    ...media.filter((asset) => asset.type === "video"),
+    ...media.filter((asset) => asset.type === "audio"),
+    ...media.filter((asset) => asset.type === "document"),
+  ];
+
+  const indexedMedia: IndexedMedia[] = orderedMedia.map((asset, index) => ({
     asset,
     index,
   }));
@@ -103,20 +115,20 @@ export default function MediaGallery({ media }: MediaGalleryProps) {
       <div className="space-y-16">
         {/* Image gallery */}
         {images.length > 0 && (
-          <section aria-labelledby="event-images-title">
+          <section aria-labelledby="media-images-title">
             <div className="mb-6 flex items-center gap-3">
               <ImageIcon className="text-secondary" size={24} />
 
               <h2
-                id="event-images-title"
+                id="media-images-title"
                 className="text-2xl font-semibold text-tertiary"
               >
-                Fotografías
+                Imágenes
               </h2>
             </div>
 
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {images.map(({ asset: image, index }) => (
+              {images.map(({ asset: image, index }, imageIndex) => (
                 <figure
                   key={image.id}
                   className="overflow-hidden rounded-xl border border-border bg-background"
@@ -126,6 +138,12 @@ export default function MediaGallery({ media }: MediaGalleryProps) {
                       src={image.src}
                       alt={image.alt}
                       fill
+                      loading={
+                        imageIndex < priorityImageCount ? "eager" : "lazy"
+                      }
+                      fetchPriority={
+                        imageIndex < priorityImageCount ? "high" : "auto"
+                      }
                       sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1024px) calc(50vw - 2rem), 410px"
                       className="object-cover transition-transform duration-500"
                     />
@@ -303,7 +321,7 @@ export default function MediaGallery({ media }: MediaGalleryProps) {
       {/* Media viewer */}
       {selectedIndex !== null && (
         <MediaViewer
-          media={media}
+          media={orderedMedia}
           initialIndex={selectedIndex}
           onClose={() => setSelectedIndex(null)}
         />

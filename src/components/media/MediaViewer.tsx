@@ -232,7 +232,55 @@ export default function MediaViewer({
         </header>
 
         {/* Media content */}
-        <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 py-4 sm:px-16">
+        <div
+          className="relative flex min-h-0 flex-1 items-center justify-center px-4 py-4 sm:px-16"
+          onClick={(event) => {
+            const target = event.target;
+
+            if (!(target instanceof Element)) return;
+
+            // Do not close when interacting with media controls or content.
+            if (
+              target.closest(
+                "button, a, video, audio, iframe, [data-viewer-content]",
+              )
+            ) {
+              return;
+            }
+
+            // Check whether a click on an image falls outside its visible area.
+            if (target instanceof HTMLImageElement) {
+              const { naturalWidth, naturalHeight } = target;
+
+              if (!naturalWidth || !naturalHeight) return;
+
+              const rect = target.getBoundingClientRect();
+              const scale = Math.min(
+                rect.width / naturalWidth,
+                rect.height / naturalHeight,
+              );
+
+              const renderedWidth = naturalWidth * scale;
+              const renderedHeight = naturalHeight * scale;
+
+              const offsetX = (rect.width - renderedWidth) / 2;
+              const offsetY = (rect.height - renderedHeight) / 2;
+
+              const clickX = event.clientX - rect.left;
+              const clickY = event.clientY - rect.top;
+
+              const insideImage =
+                clickX >= offsetX &&
+                clickX <= offsetX + renderedWidth &&
+                clickY >= offsetY &&
+                clickY <= offsetY + renderedHeight;
+
+              if (insideImage) return;
+            }
+
+            onClose();
+          }}
+        >
           {/* Previous resource */}
           {canNavigate && (
             <button
@@ -276,7 +324,10 @@ export default function MediaViewer({
 
             {/* Audio */}
             {activeAsset.type === "audio" && (
-              <div className="w-full max-w-2xl rounded-xl border border-white/15 bg-white/5 p-6 sm:p-10">
+              <div
+                data-viewer-content
+                className="w-full max-w-2xl rounded-xl border border-white/15 bg-white/5 p-6 sm:p-10"
+              >
                 <div className="mb-8 text-center">
                   <FileText
                     size={48}
@@ -311,7 +362,10 @@ export default function MediaViewer({
 
             {/* Other document formats */}
             {activeAsset.type === "document" && !isPdfDocument(activeAsset) && (
-              <div className="w-full max-w-xl rounded-xl border border-white/15 bg-white/5 p-8 text-center">
+              <div
+                data-viewer-content
+                className="w-full max-w-xl rounded-xl border border-white/15 bg-white/5 p-8 text-center"
+              >
                 <FileText
                   size={56}
                   strokeWidth={1.2}

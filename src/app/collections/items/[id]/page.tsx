@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, Music, Download } from "lucide-react";
 
 import { collectionItems } from "@/data/collection-items";
 import type { CollectionItemType } from "@/types/collection-item";
-import type { MediaAsset } from "@/types/media";
+
+import { ArrowLeft } from "lucide-react";
+import MediaGallery from "@/components/media/MediaGallery";
 
 interface CollectionItemPageProps {
   params: Promise<{ id: string }>;
@@ -23,7 +23,9 @@ const typeLabels: Record<CollectionItemType, string> = {
 };
 
 function getCollectionItem(id: string) {
-  return collectionItems.find((item) => item.id === id);
+  return collectionItems.find(
+    (item) => item.id === id && item.publicationStatus === "published",
+  );
 }
 
 function formatDate(date: string): string {
@@ -60,101 +62,6 @@ export async function generateMetadata({
   };
 }
 
-// Individual media renderer
-function MediaViewer({ media }: { media: MediaAsset }) {
-  switch (media.type) {
-    case "image":
-      return (
-        <figure className="space-y-2">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-surface">
-            <Image
-              src={media.src}
-              alt={media.alt}
-              fill
-              sizes="(max-width: 768px) 100vw, 80vw"
-              className="object-contain"
-            />
-          </div>
-
-          {media.caption && (
-            <figcaption className="text-sm text-foreground/65">
-              {media.caption}
-            </figcaption>
-          )}
-        </figure>
-      );
-
-    case "video":
-      return (
-        <figure className="space-y-2">
-          <video
-            controls
-            preload="metadata"
-            poster={media.poster}
-            className="aspect-video w-full rounded-lg bg-black"
-          >
-            <source src={media.src} />
-            Tu navegador no admite la reproducción de videos.
-          </video>
-
-          {media.caption && (
-            <figcaption className="text-sm text-foreground/65">
-              {media.caption}
-            </figcaption>
-          )}
-        </figure>
-      );
-
-    case "audio":
-      return (
-        <div className="space-y-3 rounded-lg border border-border bg-surface p-5">
-          <div className="flex items-center gap-3">
-            <Music size={22} className="text-secondary" />
-            <span className="font-medium text-tertiary">Archivo de audio</span>
-          </div>
-
-          <audio controls preload="metadata" className="w-full">
-            <source src={media.src} />
-            Tu navegador no admite la reproducción de audio.
-          </audio>
-
-          {media.caption && (
-            <p className="text-sm text-foreground/65">{media.caption}</p>
-          )}
-        </div>
-      );
-
-    case "document":
-      return (
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <FileText size={28} className="shrink-0 text-secondary" />
-
-            <div>
-              <p className="font-medium text-tertiary">Documento</p>
-
-              {media.caption && (
-                <p className="mt-1 text-sm text-foreground/65">
-                  {media.caption}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <a
-            href={media.src}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-tertiary"
-          >
-            Abrir documento
-            <Download size={16} />
-          </a>
-        </div>
-      );
-  }
-}
-
 export default async function CollectionItemPage({
   params,
 }: CollectionItemPageProps) {
@@ -184,9 +91,11 @@ export default async function CollectionItemPage({
                 {typeLabels[item.type]}
               </span>
 
-              <span className="text-xs text-foreground/60">
-                Código: {item.code}
-              </span>
+              {item.code && (
+                <span className="text-xs text-foreground/60">
+                  Código: {item.code}
+                </span>
+              )}
             </div>
 
             <h1 className="max-w-4xl text-3xl font-bold tracking-tight text-tertiary sm:text-4xl lg:text-5xl">
@@ -215,26 +124,7 @@ export default async function CollectionItemPage({
               </p>
             </div>
 
-            {item.media && item.media.length > 0 ? (
-              <div className="space-y-8">
-                {item.media.map((media) => (
-                  <MediaViewer key={media.id} media={media} />
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-lg border border-border bg-surface px-6 py-16 text-center">
-                <FileText size={36} className="mx-auto text-primary" />
-
-                <p className="mt-4 font-medium text-tertiary">
-                  No hay archivos multimedia disponibles.
-                </p>
-
-                <p className="mt-2 text-sm text-foreground/65">
-                  Próximamente incorporaremos material relacionado con este
-                  elemento.
-                </p>
-              </div>
-            )}
+            <MediaGallery media={item.media ?? []} priorityImageCount={3} />
           </div>
 
           {/* Metadata sidebar */}
@@ -244,14 +134,16 @@ export default async function CollectionItemPage({
             </h2>
 
             <dl className="mt-6 space-y-5">
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wider text-foreground/55">
-                  Código interno
-                </dt>
-                <dd className="mt-1 text-sm font-medium text-foreground">
-                  {item.code}
-                </dd>
-              </div>
+              {item.code && (
+                <div>
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-foreground/55">
+                    Código interno
+                  </dt>
+                  <dd className="mt-1 text-sm font-medium text-foreground">
+                    {item.code}
+                  </dd>
+                </div>
+              )}
 
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wider text-foreground/55">

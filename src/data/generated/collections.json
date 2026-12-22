@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "id": "col_c5fbe718-fc80-4750-97ef-b328f8b17e96",
+    "slug": "2026-test",
+    "title": "2026 Test",
+    "description": "Prueba de colección",
+    "publicationStatus": "published",
+    "itemIds": ["itm_8471d5c0-2cdd-4167-91cb-1191a416e259"],
+    "coverItemId": "itm_8471d5c0-2cdd-4167-91cb-1191a416e259"
+  }
+]

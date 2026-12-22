@@ -1,1 +1,93 @@
-[]
+[
+  {
+    "id": "itm_8471d5c0-2cdd-4167-91cb-1191a416e259",
+    "slug": "2026-test",
+    "title": "2026 Test",
+    "description": "Desc test",
+    "publicationStatus": "published",
+    "type": "other",
+    "category": "Otros",
+    "media": [
+      {
+        "id": "med_5368e7fc464cb801",
+        "type": "audio",
+        "src": "/media/collections/2026-test/audios/1-%20Introducci%C3%B3n%20-%20Dallin%20H%20Oaks.mp3"
+      },
+      {
+        "id": "med_c66d8346464e5e8c",
+        "type": "audio",
+        "src": "/media/collections/2026-test/audios/2-%20Bienaventurados%20los%20pacificadores%20-%20Gary%20E%20Stevenson.mp3"
+      },
+      {
+        "id": "med_782b5873ecaadbc5",
+        "type": "audio",
+        "src": "/media/collections/2026-test/audios/3-%20Sintonizar%20el%20coraz%C3%B3n%20siguiendo%20a%20Jesucristo%20El%20sagrado%20don%20de%20la%20m%C3%BAsica%20de%20la%20Primaria%20-%20Tracy%20Y%20Browning.mp3"
+      },
+      {
+        "id": "med_47f961ddf8aceced",
+        "type": "image",
+        "src": "/media/collections/2026-test/cover/cover-c.jpeg",
+        "alt": "Portada de la colección"
+      },
+      {
+        "id": "med_2d052272e37fd94c",
+        "type": "document",
+        "src": "/media/collections/2026-test/documents/Dirigir%20como%20el%20Salvador%20dirigi%C3%B3%20-%20N.%20Eldon%20Tanner.pdf",
+        "fileName": "Dirigir como el Salvador dirigió - N. Eldon Tanner.pdf"
+      },
+      {
+        "id": "med_60a4ee2bc8577023",
+        "type": "document",
+        "src": "/media/collections/2026-test/documents/El%20orden%20no%20escrito%20de%20las%20cosas%20-%20Packer.pdf",
+        "fileName": "El orden no escrito de las cosas - Packer.pdf"
+      },
+      {
+        "id": "med_dfdc36c279d094d7",
+        "type": "document",
+        "src": "/media/collections/2026-test/documents/Jesus%20El%20Lider%20Perfecto%20-%20Spencer%20W.%20Kimball.pdf",
+        "fileName": "Jesus El Lider Perfecto - Spencer W. Kimball.pdf"
+      },
+      {
+        "id": "med_f56f7457afb2008e",
+        "type": "document",
+        "src": "/media/collections/2026-test/documents/Lecturas%20La%20Senda%20de%20los%20Convenios.pdf",
+        "fileName": "Lecturas La Senda de los Convenios.pdf"
+      },
+      {
+        "id": "med_000bfd679d18f4f5",
+        "type": "document",
+        "src": "/media/collections/2026-test/documents/OBJETIVO%20SEMINARIOS%20E%20INSTITUTOS.docx",
+        "fileName": "OBJETIVO SEMINARIOS E INSTITUTOS.docx"
+      },
+      {
+        "id": "med_f2d6a6f81cf5285b",
+        "type": "document",
+        "src": "/media/collections/2026-test/documents/Reflexiones%20sobre%20liderazgo%20-%20Maxwell.pdf",
+        "fileName": "Reflexiones sobre liderazgo - Maxwell.pdf"
+      },
+      {
+        "id": "med_cd4d240a90c8b91d",
+        "type": "image",
+        "src": "/media/collections/2026-test/images/Conferencia%20General%20Oct%202024%20c.jpeg",
+        "alt": "Imagen de la colección"
+      },
+      {
+        "id": "med_99337dfda6ead980",
+        "type": "image",
+        "src": "/media/collections/2026-test/images/general_conference_october_2025_unified_image_cover.jpeg",
+        "alt": "Imagen de la colección"
+      },
+      {
+        "id": "med_df41e9b11baf8562",
+        "type": "image",
+        "src": "/media/collections/2026-test/images/he%20lives_c.jpg",
+        "alt": "Imagen de la colección"
+      },
+      {
+        "id": "med_37f64758cb90693a",
+        "type": "video",
+        "src": "/media/collections/2026-test/videos/Holland%20-%20Maestros.mp4"
+      }
+    ]
+  }
+]
