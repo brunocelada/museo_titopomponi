@@ -97,17 +97,6 @@ Los videos que ya tengan un poster existente no se modifican.
 `);
 }
 
-function isPathInside(parent, candidate) {
-  const relative = path.relative(parent, candidate);
-
-  return (
-    relative === "" ||
-    (relative !== ".." &&
-      !relative.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relative))
-  );
-}
-
 function validateRelativePath(relativePath, context) {
   if (
     typeof relativePath !== "string" ||
