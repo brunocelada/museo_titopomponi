@@ -369,7 +369,7 @@ export default async function EventDetailPage({ params }: EventPageProps) {
                   src={previewImage.src}
                   alt={previewImage.alt || event.title}
                   fill
-                  priority
+                  preload
                   sizes="(max-width: 1024px) 100vw, 50vw"
                   className="object-cover"
                 />
@@ -404,7 +404,7 @@ export default async function EventDetailPage({ params }: EventPageProps) {
           </p>
         </div>
 
-        <MediaGallery media={media} />
+        <MediaGallery media={media} priorityImageCount={1} />
       </section>
 
       {/* Return to events */}

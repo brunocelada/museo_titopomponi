@@ -86,7 +86,8 @@
       {
         "id": "med_37f64758cb90693a",
         "type": "video",
-        "src": "/media/collections/2026-test/videos/Holland%20-%20Maestros.mp4"
+        "src": "/media/collections/2026-test/videos/Holland%20-%20Maestros.mp4",
+        "poster": "/media/collections/2026-test/posters/Holland%20-%20Maestros.jpg"
       }
     ]
   },

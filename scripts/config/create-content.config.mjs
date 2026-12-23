@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 
-const taxonomy = require("../../config/collection-item-taxonomy.json");
+const taxonomy = require("../../src/config/collection-item-taxonomy.json");
 
 export const COLLECTION_ITEM_TAXONOMY = taxonomy;
 
@@ -26,6 +26,8 @@ export const MEDIA_FOLDERS = [
   "audios",
   "documents",
 ];
+
+export const MEDIA_POSTER_FOLDERS = ["posters"];
 
 export const MEDIA_EXTENSIONS = {
   image: new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"]),

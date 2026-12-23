@@ -402,12 +402,14 @@
       {
         "id": "med_df8378443c8a353a",
         "type": "video",
-        "src": "/media/events/2026/2026-03-14-taller-musical/videos/PXL_20260314_212044306.LS.mp4"
+        "src": "/media/events/2026/2026-03-14-taller-musical/videos/PXL_20260314_212044306.LS.mp4",
+        "poster": "/media/events/2026/2026-03-14-taller-musical/posters/PXL_20260314_212044306.LS.jpg"
       },
       {
         "id": "med_bfe0fdcb9e536f18",
         "type": "video",
-        "src": "/media/events/2026/2026-03-14-taller-musical/videos/PXL_20260314_214117489.LS.mp4"
+        "src": "/media/events/2026/2026-03-14-taller-musical/videos/PXL_20260314_214117489.LS.mp4",
+        "poster": "/media/events/2026/2026-03-14-taller-musical/posters/PXL_20260314_214117489.LS.jpg"
       }
     ],
     "status": "past"
@@ -629,52 +631,62 @@
       {
         "id": "med_f5c9478d6d908cc9",
         "type": "video",
-        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_183637.mp4"
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_183637.mp4",
+        "poster": "/media/events/2026/2026-02-14-carnavalfonzo/posters/20260216_183637.jpg"
       },
       {
         "id": "med_8a17d79bfeba907c",
         "type": "video",
-        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_190736.mp4"
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_190736.mp4",
+        "poster": "/media/events/2026/2026-02-14-carnavalfonzo/posters/20260216_190736.jpg"
       },
       {
         "id": "med_b2292ae4541fd858",
         "type": "video",
-        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_201419.mp4"
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_201419.mp4",
+        "poster": "/media/events/2026/2026-02-14-carnavalfonzo/posters/20260216_201419.jpg"
       },
       {
         "id": "med_cfb144ef79588aa8",
         "type": "video",
-        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_201853.mp4"
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_201853.mp4",
+        "poster": "/media/events/2026/2026-02-14-carnavalfonzo/posters/20260216_201853.jpg"
       },
       {
         "id": "med_fe7972aa9db4a8ea",
         "type": "video",
-        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_210114.mp4"
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/20260216_210114.mp4",
+        "poster": "/media/events/2026/2026-02-14-carnavalfonzo/posters/20260216_210114.jpg"
       },
       {
         "id": "med_8d6a7996d87c7d32",
         "type": "video",
-        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/PXL_20260217_005838907.LS.mp4"
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/PXL_20260217_005838907.LS.mp4",
+        "poster": "/media/events/2026/2026-02-14-carnavalfonzo/posters/PXL_20260217_005838907.LS.jpg"
       },
       {
         "id": "med_6a70250ec765740d",
         "type": "video",
-        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/PXL_20260217_005702246.TS.mp4"
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/PXL_20260217_005702246.TS.mp4",
+        "poster": "/media/events/2026/2026-02-14-carnavalfonzo/posters/PXL_20260217_005702246.TS.jpg"
       },
       {
         "id": "med_0fbb85c12dee6cb4",
         "type": "video",
-        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/VID_20260216_185401588.mp4"
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/VID_20260216_185401588.mp4",
+        "poster": "/media/events/2026/2026-02-14-carnavalfonzo/posters/VID_20260216_185401588.jpg"
       },
       {
         "id": "med_46804e03658e2b35",
         "type": "video",
-        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/VID_20260216_200706454.mp4"
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/VID_20260216_200706454.mp4",
+        "poster": "/media/events/2026/2026-02-14-carnavalfonzo/posters/VID_20260216_200706454.jpg"
       },
       {
         "id": "med_d68e6c35c788706c",
         "type": "video",
-        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/VID_20260216_202133658.mp4"
+        "src": "/media/events/2026/2026-02-14-carnavalfonzo/videos/VID_20260216_202133658.mp4",
+        "poster": "/media/events/2026/2026-02-14-carnavalfonzo/posters/VID_20260216_202133658.jpg"
       }
     ],
     "status": "past"

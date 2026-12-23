@@ -156,12 +156,14 @@
       {
         "id": "med_49671f1e98fd316d",
         "type": "video",
-        "src": "/media/exhibitions/2026/carnavalfonzo/videos/20260216_194226.mp4"
+        "src": "/media/exhibitions/2026/carnavalfonzo/videos/20260216_194226.mp4",
+        "poster": "/media/exhibitions/2026/carnavalfonzo/posters/20260216_194226.jpg"
       },
       {
         "id": "med_5cdc5c5817079796",
         "type": "video",
-        "src": "/media/exhibitions/2026/carnavalfonzo/videos/20260216_225622.mp4"
+        "src": "/media/exhibitions/2026/carnavalfonzo/videos/20260216_225622.mp4",
+        "poster": "/media/exhibitions/2026/carnavalfonzo/posters/20260216_225622.jpg"
       }
     ],
     "status": "past"

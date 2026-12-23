@@ -64,6 +64,7 @@ export default function CollectionCard({
                   src={backImage.src}
                   alt=""
                   fill
+                  loading={isPriority ? "eager" : "lazy"}
                   sizes={imageSizes}
                   className="object-cover"
                 />
@@ -79,6 +80,7 @@ export default function CollectionCard({
                   src={middleImage.src}
                   alt=""
                   fill
+                  loading={isPriority ? "eager" : "lazy"}
                   sizes={imageSizes}
                   className="object-cover"
                 />

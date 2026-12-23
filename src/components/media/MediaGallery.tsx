@@ -191,7 +191,7 @@ export default function MediaGallery({
                   key={video.id}
                   className="overflow-hidden rounded-xl border border-border bg-background"
                 >
-                  <div className="relative aspect-video w-full overflow-hidden bg-black">
+                  <div className="relative aspect-video w-full overflow-hidden bg-surface">
                     {video.poster ? (
                       <Image
                         src={video.poster}
@@ -205,7 +205,7 @@ export default function MediaGallery({
                         <Video
                           size={48}
                           strokeWidth={1.2}
-                          className="text-white/60"
+                          className="text-primary/60"
                         />
                       </div>
                     )}

@@ -54,6 +54,7 @@ import {
   EVENT_WEEKDAYS,
   MEDIA_EXTENSIONS,
   MEDIA_FOLDERS,
+  MEDIA_POSTER_FOLDERS,
   ROOT_FOLDER_NAMES,
 } from "./config/create-content.config.mjs";
 
@@ -702,9 +703,17 @@ function inferMediaType(filePath) {
  * Valida una ruta relativa incluida en publish.json.
  * Solo acepta separadores `/` y rechaza rutas absolutas o segmentos `..`.
  */
-function validateManifestFilePath(filePath, context, errors) {
+function validateManifestFilePath(
+  filePath,
+  context,
+  errors,
+  allowedFolders = MEDIA_FOLDERS,
+  fieldName = "file",
+) {
   if (typeof filePath !== "string" || filePath.trim() === "") {
-    errors.push(`${context}: cada asset necesita una propiedad 'file' válida.`);
+    errors.push(
+      `${context}: '${fieldName}' debe ser una ruta relativa válida.`,
+    );
     return null;
   }
 
@@ -716,6 +725,7 @@ function validateManifestFilePath(filePath, context, errors) {
   }
 
   const segments = filePath.split("/");
+
   if (
     segments.some((segment) => !segment || segment === "." || segment === "..")
   ) {
@@ -725,9 +735,9 @@ function validateManifestFilePath(filePath, context, errors) {
     return null;
   }
 
-  if (!MEDIA_FOLDERS.includes(segments[0])) {
+  if (!allowedFolders.includes(segments[0])) {
     errors.push(
-      `${context}: '${filePath}' debe estar dentro de: ${MEDIA_FOLDERS.join(", ")}.`,
+      `${context}: '${fieldName}' ('${filePath}') debe estar dentro de: ${allowedFolders.join(", ")}.`,
     );
     return null;
   }
@@ -957,6 +967,8 @@ async function readPublishManifest(record, errors, warnings) {
         rawAsset.poster,
         assetContext,
         errors,
+        MEDIA_POSTER_FOLDERS,
+        "poster",
       );
       if (posterRelative) {
         if (inferMediaType(posterRelative) !== "image") {
