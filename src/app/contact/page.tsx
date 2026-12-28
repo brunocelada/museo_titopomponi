@@ -241,6 +241,28 @@ export default function ContactPage() {
         </div>
       </section>
 
+      {/* Share stories and memories */}
+      <section className="border-y border-border bg-surface">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <SectionTitle
+            eyebrow="Memoria compartida"
+            title="Compartí tus historias y recuerdos"
+            description="¿Conservás fotografías, documentos, testimonios u otros materiales relacionados con nuestra historia? Nos gustaría conocerlos y contribuir a preservar ese patrimonio."
+            align="center"
+          />
+
+          <div className="mt-8 flex justify-center">
+            <Link
+              href="/contact/media-form"
+              className="inline-flex items-center gap-2 rounded-md bg-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-tertiary"
+            >
+              Compartir una historia o recuerdo
+              <ArrowUpRight size={16} />
+            </Link>
+          </div>
+        </div>
+      </section>
+
       {/* Final navigation */}
       <section className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
         <SectionTitle

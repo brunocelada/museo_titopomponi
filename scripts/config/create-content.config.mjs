@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 const taxonomy = require("../../src/config/collection-item-taxonomy.json");
+const mediaExtensions = require("../../src/config/media-extensions.json");
 
 export const COLLECTION_ITEM_TAXONOMY = taxonomy;
 
@@ -29,21 +30,12 @@ export const MEDIA_FOLDERS = [
 
 export const MEDIA_POSTER_FOLDERS = ["posters"];
 
-export const MEDIA_EXTENSIONS = {
-  image: new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"]),
-  video: new Set([".mp4", ".webm", ".ogv", ".mov"]),
-  audio: new Set([".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac"]),
-  document: new Set([
-    ".pdf",
-    ".doc",
-    ".docx",
-    ".odt",
-    ".txt",
-    ".rtf",
-    ".xlsx",
-    ".csv",
+export const MEDIA_EXTENSIONS = Object.fromEntries(
+  Object.entries(mediaExtensions).map(([type, extensions]) => [
+    type,
+    new Set(extensions),
   ]),
-};
+);
 
 export const ALL_ALLOWED_EXTENSIONS = new Set(
   Object.values(MEDIA_EXTENSIONS).flatMap((extensions) => [...extensions]),
