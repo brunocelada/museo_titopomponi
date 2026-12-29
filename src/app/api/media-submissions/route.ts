@@ -18,6 +18,8 @@ import { verifyUploadedFileContent } from "@/lib/storage/verify-upload";
 
 import { sendMediaSubmissionNotification } from "@/lib/email/send-media-submission";
 
+import { checkRateLimit, getRateLimitHeaders } from "@/lib/security/rate-limit";
+
 // -----------------------------------------------------------------------------
 // Configuración
 // -----------------------------------------------------------------------------
@@ -87,6 +89,40 @@ export async function POST(request: Request) {
     return jsonResponse(
       {
         error: "La recepción de contribuciones todavía no está habilitada.",
+      },
+      503,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Rate limiting
+  // ---------------------------------------------------------------------------
+
+  try {
+    const decision = await checkRateLimit(request, "submission");
+
+    if (!decision.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Alcanzaste el límite de solicitudes para este servicio. Esperá antes de volver a intentarlo.",
+          retryAfter: decision.retryAfterSeconds,
+        },
+        {
+          status: 429,
+          headers: getRateLimitHeaders(decision),
+        },
+      );
+    }
+  } catch (error) {
+    console.error("[media-submissions/upload-url] Rate limit:", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+
+    return jsonResponse(
+      {
+        error:
+          "El servicio de protección no está disponible. Intentá nuevamente más tarde.",
       },
       503,
     );
