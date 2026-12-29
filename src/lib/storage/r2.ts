@@ -229,6 +229,44 @@ export async function getR2ObjectMetadata(
   };
 }
 
+export interface R2ObjectContent {
+  buffer: Buffer;
+  size: number;
+  contentType?: string;
+}
+
+/**
+ * Descarga el contenido de un objeto privado para verificarlo
+ * antes de aceptar definitivamente una contribución.
+ */
+export async function getR2ObjectContent(
+  key: string,
+): Promise<R2ObjectContent> {
+  validateObjectKey(key);
+
+  const config = getR2Config();
+
+  const response = await getR2Client().send(
+    new GetObjectCommand({
+      Bucket: config.bucketName,
+      Key: key,
+    }),
+  );
+
+  if (!response.Body) {
+    throw new Error("R2 no devolvió el contenido del archivo.");
+  }
+
+  const bytes = await response.Body.transformToByteArray();
+  const buffer = Buffer.from(bytes);
+
+  return {
+    buffer,
+    size: buffer.byteLength,
+    contentType: response.ContentType,
+  };
+}
+
 // -----------------------------------------------------------------------------
 // Eliminación de objetos
 // -----------------------------------------------------------------------------
@@ -250,4 +288,161 @@ export async function deleteR2Object(key: string): Promise<void> {
       Key: key,
     }),
   );
+}
+
+/**
+ * Reclama una contribución para impedir que el mismo token
+ * genere notificaciones duplicadas.
+ *
+ * No almacena datos personales: solamente una marca técnica.
+ */
+export async function claimR2Submission(
+  submissionId: string,
+): Promise<boolean> {
+  if (!/^[0-9a-f-]{36}$/i.test(submissionId)) {
+    throw new Error("Identificador de contribución no válido.");
+  }
+
+  const config = getR2Config();
+  const markerKey = `contributions/${submissionId}/_submitted.json`;
+
+  try {
+    await getR2Client().send(
+      new PutObjectCommand({
+        Bucket: config.bucketName,
+        Key: markerKey,
+        Body: JSON.stringify({
+          version: 1,
+          submittedAt: new Date().toISOString(),
+        }),
+        ContentType: "application/json",
+        IfNoneMatch: "*",
+      }),
+    );
+
+    return true;
+  } catch (error) {
+    const statusCode = (error as { $metadata?: { httpStatusCode?: number } })
+      .$metadata?.httpStatusCode;
+
+    if (
+      statusCode === 412 ||
+      (error instanceof Error && error.name === "PreconditionFailed")
+    ) {
+      return false;
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Libera la marca si Resend rechaza el envío y necesitamos
+ * permitir un nuevo intento.
+ */
+export async function releaseR2SubmissionClaim(
+  submissionId: string,
+): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(submissionId)) {
+    throw new Error("Identificador de contribución no válido.");
+  }
+
+  await deleteR2Object(`contributions/${submissionId}/_submitted.json`);
+}
+
+/**
+ * Reserva una contribución para cancelarla.
+ *
+ * Utiliza el mismo marcador que el proceso de recepción definitiva.
+ * Esto evita que una cancelación y un envío se ejecuten simultáneamente.
+ */
+export async function claimR2SubmissionCancellation(
+  submissionId: string,
+): Promise<"cancelled" | "already-cancelled" | "already-claimed"> {
+  if (!/^[0-9a-f-]{36}$/i.test(submissionId)) {
+    throw new Error("Identificador de contribución no válido.");
+  }
+
+  const config = getR2Config();
+  const client = getR2Client();
+
+  const markerKey = `contributions/${submissionId}/_submitted.json`;
+
+  async function readExistingMarker(): Promise<Record<string, unknown> | null> {
+    try {
+      const response = await client.send(
+        new GetObjectCommand({
+          Bucket: config.bucketName,
+          Key: markerKey,
+        }),
+      );
+
+      const body = await response.Body?.transformToString();
+
+      if (!body) return {};
+
+      const parsed: unknown = JSON.parse(body);
+
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return {};
+      }
+
+      return parsed as Record<string, unknown>;
+    } catch (error) {
+      const statusCode = (error as { $metadata?: { httpStatusCode?: number } })
+        .$metadata?.httpStatusCode;
+
+      if (
+        statusCode === 404 ||
+        (error instanceof Error && error.name === "NoSuchKey")
+      ) {
+        return null;
+      }
+
+      throw error;
+    }
+  }
+
+  const existingMarker = await readExistingMarker();
+
+  if (existingMarker) {
+    return existingMarker.status === "cancelled"
+      ? "already-cancelled"
+      : "already-claimed";
+  }
+
+  try {
+    await client.send(
+      new PutObjectCommand({
+        Bucket: config.bucketName,
+        Key: markerKey,
+        Body: JSON.stringify({
+          version: 1,
+          submissionId,
+          status: "cancelled",
+          cancelledAt: new Date().toISOString(),
+        }),
+        ContentType: "application/json",
+        IfNoneMatch: "*",
+      }),
+    );
+
+    return "cancelled";
+  } catch (error) {
+    const statusCode = (error as { $metadata?: { httpStatusCode?: number } })
+      .$metadata?.httpStatusCode;
+
+    if (
+      statusCode === 412 ||
+      (error instanceof Error && error.name === "PreconditionFailed")
+    ) {
+      const marker = await readExistingMarker();
+
+      return marker?.status === "cancelled"
+        ? "already-cancelled"
+        : "already-claimed";
+    }
+
+    throw error;
+  }
 }

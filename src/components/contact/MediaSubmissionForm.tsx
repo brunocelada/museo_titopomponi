@@ -30,6 +30,8 @@ import {
   type MediaSubmissionFormValues,
 } from "@/lib/validations/media-submission";
 
+import { Turnstile } from "@marsidev/react-turnstile";
+
 // -----------------------------------------------------------------------------
 // Configuración visual y formatos
 // -----------------------------------------------------------------------------
@@ -77,6 +79,70 @@ function FieldError({ message }: { message?: string }) {
   );
 }
 
+interface UploadFileAuthorization {
+  index: number;
+  originalName: string;
+  size: number;
+  uploadUrl: string;
+  method: "PUT";
+  headers: {
+    "Content-Type": string;
+  };
+}
+
+interface UploadAuthorizationResponse {
+  success: true;
+  submissionId: string;
+  uploadToken: string;
+  uploadTokenExpiresAt: number;
+  files: UploadFileAuthorization[];
+}
+
+async function readApiResponse(
+  response: Response,
+): Promise<Record<string, unknown>> {
+  const payload: unknown = await response.json().catch(() => null);
+
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return {};
+  }
+
+  return payload as Record<string, unknown>;
+}
+
+function isUploadFileAuthorization(
+  value: unknown,
+): value is UploadFileAuthorization {
+  if (!value || typeof value !== "object") return false;
+
+  const file = value as Record<string, unknown>;
+  const headers = file.headers;
+
+  return (
+    Number.isInteger(file.index) &&
+    typeof file.originalName === "string" &&
+    typeof file.size === "number" &&
+    typeof file.uploadUrl === "string" &&
+    file.method === "PUT" &&
+    !!headers &&
+    typeof headers === "object" &&
+    typeof (headers as Record<string, unknown>)["Content-Type"] === "string"
+  );
+}
+
+function isUploadAuthorizationResponse(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & UploadAuthorizationResponse {
+  return (
+    value.success === true &&
+    typeof value.submissionId === "string" &&
+    typeof value.uploadToken === "string" &&
+    typeof value.uploadTokenExpiresAt === "number" &&
+    Array.isArray(value.files) &&
+    value.files.every(isUploadFileAuthorization)
+  );
+}
+
 // -----------------------------------------------------------------------------
 // Formulario
 // -----------------------------------------------------------------------------
@@ -86,6 +152,11 @@ export default function MediaSubmissionForm() {
   const [noticeAccepted, setNoticeAccepted] = useState(false);
   const [resetVersion, setResetVersion] = useState(0);
   const [formFeedback, setFormFeedback] = useState("");
+  const [formFeedbackType, setFormFeedbackType] = useState<
+    "success" | "error" | null
+  >(null);
+
+  const [submissionProgress, setSubmissionProgress] = useState("");
 
   const {
     control,
@@ -126,6 +197,15 @@ export default function MediaSubmissionForm() {
     (total, file) => total + file.size,
     0,
   );
+
+  // TURNSTILE
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+
+  const [turnstileWidgetVersion, setTurnstileWidgetVersion] = useState(0);
+
+  const [turnstileError, setTurnstileError] = useState("");
+
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 
   // ---------------------------------------------------------------------------
   // Archivos
@@ -209,6 +289,7 @@ export default function MediaSubmissionForm() {
 
     setNoticeAccepted(true);
     setFormFeedback("");
+    setFormFeedbackType(null);
   }
 
   function revokeNoticeAcceptance() {
@@ -229,6 +310,7 @@ export default function MediaSubmissionForm() {
 
     setNoticeAccepted(false);
     setFormFeedback("");
+    setFormFeedbackType(null);
   }
 
   // ---------------------------------------------------------------------------
@@ -240,18 +322,221 @@ export default function MediaSubmissionForm() {
     setNoticeAccepted(false);
     setPrivacyOpen(false);
     setFormFeedback("");
+    setFormFeedbackType(null);
+    setSubmissionProgress("");
     setResetVersion((version) => version + 1);
+
+    setTurnstileToken(null);
+    setTurnstileError("");
+    setTurnstileWidgetVersion((version) => version + 1);
   }
 
   // ---------------------------------------------------------------------------
-  // Envío temporal: solamente valida los datos en el navegador.
-  // La integración real se implementará posteriormente.
+  // ENVÍO FINAL DEL FORMULARIO
   // ---------------------------------------------------------------------------
+  const onValid: SubmitHandler<MediaSubmissionFormValues> = async (data) => {
+    setFormFeedback("");
+    setFormFeedbackType(null);
 
-  const onValid: SubmitHandler<MediaSubmissionFormValues> = () => {
-    setFormFeedback(
-      "Los datos son válidos. Todavía no se enviaron ni almacenaron: la recepción de contribuciones se habilitará cuando conectemos el servicio.",
-    );
+    let activeAuthorization: UploadAuthorizationResponse | null = null;
+    let submissionConfirmed = false;
+
+    if (!turnstileToken) {
+      setFormFeedbackType("error");
+      setFormFeedback("Completá la verificación de seguridad.");
+      return;
+    }
+
+    try {
+      const { files, ...formData } = data;
+
+      // -----------------------------------------------------------------------
+      // 1. Solicitar autorización de carga
+      // -----------------------------------------------------------------------
+
+      setSubmissionProgress("Preparando la contribución...");
+
+      let authorizationResponse: Response;
+
+      try {
+        authorizationResponse = await fetch(
+          "/api/media-submissions/upload-url",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              turnstileToken,
+              files: files.map((file) => ({
+                name: file.name,
+                size: file.size,
+              })),
+            }),
+          },
+        );
+      } finally {
+        setTurnstileToken(null);
+        setTurnstileWidgetVersion((version) => version + 1);
+      }
+
+      const authorizationBody = await readApiResponse(authorizationResponse);
+
+      if (!authorizationResponse.ok) {
+        throw new Error(
+          typeof authorizationBody.error === "string"
+            ? authorizationBody.error
+            : "No se pudo preparar la carga de archivos.",
+        );
+      }
+
+      if (!isUploadAuthorizationResponse(authorizationBody)) {
+        throw new Error(
+          "El servidor devolvió una autorización de carga inválida.",
+        );
+      }
+
+      const authorization = authorizationBody;
+      activeAuthorization = authorization;
+
+      if (authorization.files.length !== files.length) {
+        throw new Error(
+          "La cantidad de archivos autorizados no coincide con la seleccionada.",
+        );
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. Subir los archivos directamente a R2
+      // -----------------------------------------------------------------------
+
+      for (let index = 0; index < authorization.files.length; index += 1) {
+        const authorizedFile = authorization.files[index];
+        const file = files[authorizedFile.index];
+
+        if (
+          !file ||
+          file.name !== authorizedFile.originalName ||
+          file.size !== authorizedFile.size
+        ) {
+          throw new Error(
+            "No se pudo relacionar uno de los archivos con su autorización.",
+          );
+        }
+
+        setSubmissionProgress(
+          `Subiendo archivo ${index + 1} de ${files.length}: ${file.name}`,
+        );
+
+        const uploadResponse = await fetch(authorizedFile.uploadUrl, {
+          method: authorizedFile.method,
+          headers: authorizedFile.headers,
+          body: file,
+        });
+
+        if (!uploadResponse.ok) {
+          throw new Error(
+            `No se pudo cargar "${file.name}" (HTTP ${uploadResponse.status}). Revisá la conexión e intentá nuevamente.`,
+          );
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. Enviar los datos y el token firmado al servidor
+      // -----------------------------------------------------------------------
+
+      setSubmissionProgress(
+        "Verificando archivos y enviando la contribución...",
+      );
+
+      const submissionResponse = await fetch("/api/media-submissions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          submissionId: authorization.submissionId,
+          uploadToken: authorization.uploadToken,
+          form: formData,
+        }),
+      });
+
+      const submissionBody = await readApiResponse(submissionResponse);
+
+      if (!submissionResponse.ok) {
+        throw new Error(
+          typeof submissionBody.error === "string"
+            ? submissionBody.error
+            : "No se pudo completar el envío de la contribución.",
+        );
+      }
+
+      if (
+        submissionBody.success !== true ||
+        typeof submissionBody.message !== "string"
+      ) {
+        throw new Error("El servidor no confirmó correctamente la recepción.");
+      }
+      submissionConfirmed = true;
+
+      // -----------------------------------------------------------------------
+      // 4. Confirmar y limpiar el formulario
+      // -----------------------------------------------------------------------
+
+      reset(DEFAULT_VALUES);
+
+      setTurnstileToken(null);
+      setTurnstileError("");
+      setTurnstileWidgetVersion((version) => version + 1);
+
+      setNoticeAccepted(false);
+      setPrivacyOpen(false);
+      setResetVersion((version) => version + 1);
+
+      setFormFeedbackType("success");
+      setFormFeedback(
+        `${submissionBody.message} Tu identificador de recepción es ${authorization.submissionId}.`,
+      );
+    } catch (error) {
+      let cleanupWarning = "";
+
+      // Si la contribución no se confirmó, intentar eliminar las cargas
+      // que hayan quedado almacenadas en R2.
+      if (activeAuthorization && !submissionConfirmed) {
+        try {
+          const cancellationResponse = await fetch(
+            "/api/media-submissions/cancel",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                submissionId: activeAuthorization.submissionId,
+                uploadToken: activeAuthorization.uploadToken,
+              }),
+            },
+          );
+
+          // HTTP 409 significa que el envío ya fue reservado por el servidor.
+          // En ese caso no debemos intentar eliminar sus archivos.
+          if (!cancellationResponse.ok && cancellationResponse.status !== 409) {
+            cleanupWarning =
+              " No pudimos confirmar la eliminación de todas las cargas temporales.";
+          }
+        } catch {
+          cleanupWarning =
+            " No pudimos contactar al servidor para limpiar las cargas temporales.";
+        }
+      }
+
+      setFormFeedbackType("error");
+
+      setFormFeedback(
+        `${error instanceof Error ? error.message : "Ocurrió un error inesperado."}${cleanupWarning}`,
+      );
+    } finally {
+      setSubmissionProgress("");
+    }
   };
 
   const onInvalid: SubmitErrorHandler<MediaSubmissionFormValues> = (
@@ -745,15 +1030,100 @@ export default function MediaSubmissionForm() {
         </section>
 
         {/* ----------------------------------------------------------------- */}
+        {/* Protección antispam */}
+        {/* ----------------------------------------------------------------- */}
+
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold text-tertiary">
+              Verificación de seguridad
+            </h2>
+
+            <p className="mt-1 text-sm text-foreground/65">
+              Para proteger el formulario y evitar envíos automatizados,
+              necesitamos verificar que la solicitud sea legítima.
+            </p>
+          </div>
+
+          {turnstileSiteKey ? (
+            <div className="space-y-2">
+              <Turnstile
+                key={turnstileWidgetVersion}
+                siteKey={turnstileSiteKey}
+                options={{
+                  action: "media_submission_upload",
+                  language: "es",
+                  theme: "light",
+                  size: "flexible",
+                  refreshExpired: "auto",
+                }}
+                onSuccess={(token) => {
+                  setTurnstileToken(token);
+                  setTurnstileError("");
+                }}
+                onExpire={() => {
+                  setTurnstileToken(null);
+                  setTurnstileError(
+                    "La verificación expiró. Completala nuevamente.",
+                  );
+                }}
+                onError={() => {
+                  setTurnstileToken(null);
+                  setTurnstileError(
+                    "No se pudo completar la verificación. Revisá tu conexión e intentá nuevamente.",
+                  );
+                }}
+              />
+
+              {turnstileToken ? (
+                <p className="text-sm font-medium text-green-700">
+                  <CheckCircle2 size={16} className="mr-1 inline" />
+                  Verificación completada.
+                </p>
+              ) : (
+                <p className="text-xs text-foreground/55">
+                  Completá la verificación para habilitar el envío.
+                </p>
+              )}
+
+              {turnstileError && (
+                <p role="alert" className="text-sm text-red-600">
+                  {turnstileError}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p role="alert" className="text-sm text-red-600">
+              La protección antispam no está configurada. No se puede enviar el
+              formulario.
+            </p>
+          )}
+        </section>
+
+        {/* ----------------------------------------------------------------- */}
         {/* Acciones */}
         {/* ----------------------------------------------------------------- */}
 
         <section className="space-y-4">
-          {formFeedback && (
-            <div
+          {isSubmitting && submissionProgress && (
+            <p
               role="status"
               aria-live="polite"
-              className="rounded-lg border border-border bg-surface p-4 text-sm leading-relaxed text-foreground/75"
+              className="text-center text-sm text-secondary"
+            >
+              {submissionProgress}
+            </p>
+          )}
+
+          {formFeedback && (
+            <div
+              role={formFeedbackType === "error" ? "alert" : "status"}
+              aria-live={formFeedbackType === "error" ? "assertive" : "polite"}
+              className={`rounded-lg border p-4 text-sm leading-relaxed ${
+                formFeedbackType === "success"
+                  ? "border-green-600/30 bg-green-50 text-green-800"
+                  : "border-red-600/30 bg-red-50 text-red-700"
+              }`}
             >
               {formFeedback}
             </div>
@@ -771,10 +1141,18 @@ export default function MediaSubmissionForm() {
 
             <button
               type="submit"
-              disabled={!noticeAccepted || isSubmitting}
+              disabled={!noticeAccepted || !turnstileToken || isSubmitting}
               className="rounded-md bg-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-tertiary disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Validar datos (prueba)
+              {isSubmitting
+                ? "Procesando contribución..."
+                : "Enviar contribución"}
+
+              {noticeAccepted && !turnstileToken && (
+                <p className="text-center text-sm font-medium text-red-600">
+                  Completá la verificación de seguridad para habilitar el envío.
+                </p>
+              )}
             </button>
           </div>
 
@@ -789,8 +1167,9 @@ export default function MediaSubmissionForm() {
           )}
 
           <p className="text-center text-xs leading-relaxed text-foreground/50">
-            Versión de prueba: los datos se validan en este navegador, pero
-            todavía no se envían ni se almacenan.
+            Al enviar, tus datos y archivos se remitirán al museo para su
+            evaluación. La recepción no implica autorización para publicar el
+            material.
           </p>
         </section>
       </form>
