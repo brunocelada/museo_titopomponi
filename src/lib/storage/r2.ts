@@ -296,25 +296,83 @@ export async function deleteR2Object(key: string): Promise<void> {
  *
  * No almacena datos personales: solamente una marca técnica.
  */
+export interface R2SubmissionClaimDetails {
+  filesCount: number;
+  totalBytes: number;
+  privacyNotice: {
+    version: string;
+    acceptedAt: string;
+  };
+}
+
+export interface R2InfectedFile {
+  originalName: string;
+  signature: string;
+}
+
+export interface R2SubmissionAntivirusResult {
+  status: "not_required" | "clean" | "infected" | "error";
+  scannedAt: string | null;
+  filesScanned: number;
+  infectedFiles: R2InfectedFile[];
+}
+
+/**
+ * Reclama una contribución para impedir que el mismo token
+ * genere notificaciones duplicadas.
+ *
+ * Crea un marcador inicial en estado processing.
+ */
 export async function claimR2Submission(
   submissionId: string,
+  details: R2SubmissionClaimDetails,
 ): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(submissionId)) {
     throw new Error("Identificador de contribución no válido.");
   }
 
+  if (
+    !Number.isInteger(details.filesCount) ||
+    details.filesCount < 0 ||
+    !Number.isSafeInteger(details.totalBytes) ||
+    details.totalBytes < 0 ||
+    !details.privacyNotice.version.trim() ||
+    Number.isNaN(Date.parse(details.privacyNotice.acceptedAt))
+  ) {
+    throw new Error("Los metadatos de la contribución no son válidos.");
+  }
+
   const config = getR2Config();
   const markerKey = `contributions/${submissionId}/_submitted.json`;
+
+  const marker = {
+    version: 3,
+    submissionId,
+    status: "processing",
+    submittedAt: new Date().toISOString(),
+    filesCount: details.filesCount,
+    totalBytes: details.totalBytes,
+    antivirus: {
+      engine: "ClamAV",
+      status: details.filesCount === 0 ? "not_required" : "pending",
+      scannedAt: null,
+      filesScanned: 0,
+      infectedFiles: [],
+    },
+    notification: {
+      status: "pending",
+      messageId: null,
+      sentAt: null,
+    },
+    privacyNotice: details.privacyNotice,
+  };
 
   try {
     await getR2Client().send(
       new PutObjectCommand({
         Bucket: config.bucketName,
         Key: markerKey,
-        Body: JSON.stringify({
-          version: 1,
-          submittedAt: new Date().toISOString(),
-        }),
+        Body: JSON.stringify(marker, null, 2),
         ContentType: "application/json",
         IfNoneMatch: "*",
       }),
@@ -334,6 +392,185 @@ export async function claimR2Submission(
 
     throw error;
   }
+}
+
+/**
+ * Registra el resultado del análisis antivirus.
+ *
+ * Una detección cambia la contribución a quarantined.
+ * Un error de análisis cambia su estado a scan_error.
+ * Solo los resultados clean y not_required permiten continuar.
+ */
+export async function markR2SubmissionAntivirusResult(
+  submissionId: string,
+  result: R2SubmissionAntivirusResult,
+): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(submissionId)) {
+    throw new Error("Identificador de contribución no válido.");
+  }
+
+  if (
+    !Number.isInteger(result.filesScanned) ||
+    result.filesScanned < 0 ||
+    !Array.isArray(result.infectedFiles) ||
+    (result.status === "not_required" &&
+      (result.filesScanned !== 0 || result.scannedAt !== null)) ||
+    (result.status !== "not_required" &&
+      (!result.scannedAt || Number.isNaN(Date.parse(result.scannedAt)))) ||
+    (result.status === "infected" && result.infectedFiles.length === 0) ||
+    (result.status !== "infected" && result.infectedFiles.length > 0)
+  ) {
+    throw new Error("El resultado antivirus no es válido.");
+  }
+
+  const config = getR2Config();
+  const client = getR2Client();
+  const markerKey = `contributions/${submissionId}/_submitted.json`;
+
+  const response = await client.send(
+    new GetObjectCommand({
+      Bucket: config.bucketName,
+      Key: markerKey,
+    }),
+  );
+
+  const body = await response.Body?.transformToString();
+
+  if (!body) {
+    throw new Error("No se encontró el marcador de la contribución.");
+  }
+
+  const parsed: unknown = JSON.parse(body);
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("El marcador de la contribución no es válido.");
+  }
+
+  const marker = parsed as Record<string, unknown>;
+
+  if (marker.submissionId !== submissionId || marker.status !== "processing") {
+    throw new Error("La contribución no se encuentra en estado processing.");
+  }
+
+  if (
+    !Number.isInteger(marker.filesCount) ||
+    result.filesScanned > Number(marker.filesCount) ||
+    (result.status === "clean" &&
+      result.filesScanned !== Number(marker.filesCount)) ||
+    (result.status === "not_required" && marker.filesCount !== 0)
+  ) {
+    throw new Error("La cantidad de archivos analizados no coincide.");
+  }
+
+  const updatedMarker = {
+    ...marker,
+    status:
+      result.status === "infected"
+        ? "quarantined"
+        : result.status === "error"
+          ? "scan_error"
+          : "processing",
+    antivirus: {
+      engine: "ClamAV",
+      ...result,
+    },
+  };
+
+  await client.send(
+    new PutObjectCommand({
+      Bucket: config.bucketName,
+      Key: markerKey,
+      Body: JSON.stringify(updatedMarker, null, 2),
+      ContentType: "application/json",
+    }),
+  );
+}
+
+/**
+ * Actualiza el marcador cuando Resend acepta la notificación.
+ *
+ * Solo permite finalizar una contribución que esté en estado processing.
+ */
+
+export interface R2ContributorNotification {
+  status: "sent" | "failed";
+  messageId: string | null;
+  sentAt: string | null;
+}
+
+export async function markR2SubmissionReceived(
+  submissionId: string,
+  messageId: string | null,
+  contributorNotification: R2ContributorNotification,
+): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(submissionId)) {
+    throw new Error("Identificador de contribución no válido.");
+  }
+
+  const config = getR2Config();
+  const client = getR2Client();
+  const markerKey = `contributions/${submissionId}/_submitted.json`;
+
+  const response = await client.send(
+    new GetObjectCommand({
+      Bucket: config.bucketName,
+      Key: markerKey,
+    }),
+  );
+
+  const body = await response.Body?.transformToString();
+
+  if (!body) {
+    throw new Error("No se encontró el marcador de la contribución.");
+  }
+
+  const parsed: unknown = JSON.parse(body);
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("El marcador de la contribución no es válido.");
+  }
+
+  const marker = parsed as Record<string, unknown>;
+
+  const antivirus = marker.antivirus as
+    { status?: unknown; filesScanned?: unknown } | undefined;
+
+  if (
+    marker.submissionId !== submissionId ||
+    marker.status !== "processing" ||
+    !antivirus ||
+    !["clean", "not_required"].includes(String(antivirus.status)) ||
+    (antivirus.status === "clean" &&
+      antivirus.filesScanned !== marker.filesCount) ||
+    (antivirus.status === "not_required" && marker.filesCount !== 0)
+  ) {
+    throw new Error(
+      "La contribución no se encuentra verificada para su recepción.",
+    );
+  }
+
+  const updatedMarker = {
+    ...marker,
+    status: "received",
+    notification: {
+      // Estos campos corresponden al correo interno del museo.
+      status: "sent",
+      messageId,
+      sentAt: new Date().toISOString(),
+
+      // Resultado independiente del comprobante al remitente.
+      contributor: contributorNotification,
+    },
+  };
+
+  await client.send(
+    new PutObjectCommand({
+      Bucket: config.bucketName,
+      Key: markerKey,
+      Body: JSON.stringify(updatedMarker, null, 2),
+      ContentType: "application/json",
+    }),
+  );
 }
 
 /**
@@ -417,7 +654,7 @@ export async function claimR2SubmissionCancellation(
         Bucket: config.bucketName,
         Key: markerKey,
         Body: JSON.stringify({
-          version: 1,
+          version: 3,
           submissionId,
           status: "cancelled",
           cancelledAt: new Date().toISOString(),

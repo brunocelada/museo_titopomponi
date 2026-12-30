@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent, type DragEvent } from "react";
 import {
   CheckCircle2,
   FileText,
@@ -19,6 +19,7 @@ import {
 
 import mediaExtensions from "@/config/media-extensions.json";
 import PrivacyNoticeDialog from "@/components/contact/PrivacyNoticeDialog";
+import { PRIVACY_NOTICE_VERSION } from "@/config/privacy-notice";
 
 import {
   CONTACT_METHODS,
@@ -54,6 +55,8 @@ const DEFAULT_VALUES: MediaSubmissionFormValues = {
   adultConfirmed: false,
   materialRightsConfirmed: false,
   privacyAccepted: false,
+  privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+  privacyNoticeAcceptedAt: "",
 };
 
 const inputClassName =
@@ -151,6 +154,9 @@ export default function MediaSubmissionForm() {
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [noticeAccepted, setNoticeAccepted] = useState(false);
   const [resetVersion, setResetVersion] = useState(0);
+
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+
   const [formFeedback, setFormFeedback] = useState("");
   const [formFeedbackType, setFormFeedbackType] = useState<
     "success" | "error" | null
@@ -191,6 +197,25 @@ export default function MediaSubmissionForm() {
       name: "files",
     }) ?? [];
 
+  const fullName = useWatch({
+    control,
+    name: "fullName",
+  });
+
+  const email = useWatch({
+    control,
+    name: "email",
+  });
+
+  const title = useWatch({
+    control,
+    name: "title",
+  });
+
+  const requiredFieldsCompleted = Boolean(
+    fullName?.trim() && email?.trim() && title?.trim(),
+  );
+
   const individualFileErrors = Array.isArray(errors.files) ? errors.files : [];
 
   const totalFileSize = selectedFiles.reduce(
@@ -211,9 +236,7 @@ export default function MediaSubmissionForm() {
   // Archivos
   // ---------------------------------------------------------------------------
 
-  function handleFilesChange(event: ChangeEvent<HTMLInputElement>) {
-    const newFiles = Array.from(event.currentTarget.files ?? []);
-
+  function addFiles(newFiles: File[]) {
     if (newFiles.length === 0) return;
 
     const currentFiles = getValues("files") ?? [];
@@ -223,9 +246,31 @@ export default function MediaSubmissionForm() {
       shouldTouch: true,
       shouldValidate: true,
     });
+  }
 
-    // Permite volver a seleccionar un archivo si se eliminó anteriormente.
+  function handleFilesChange(event: ChangeEvent<HTMLInputElement>) {
+    addFiles(Array.from(event.currentTarget.files ?? []));
+
+    // Permite volver a seleccionar un archivo eliminado anteriormente.
     event.currentTarget.value = "";
+  }
+
+  function handleDragOver(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setIsDraggingFiles(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLLabelElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDraggingFiles(false);
+    }
+  }
+
+  function handleDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setIsDraggingFiles(false);
+
+    addFiles(Array.from(event.dataTransfer.files));
   }
 
   function removeFile(index: number) {
@@ -287,6 +332,16 @@ export default function MediaSubmissionForm() {
       shouldValidate: true,
     });
 
+    setValue("privacyNoticeVersion", PRIVACY_NOTICE_VERSION, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+
+    setValue("privacyNoticeAcceptedAt", new Date().toISOString(), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+
     setNoticeAccepted(true);
     setFormFeedback("");
     setFormFeedbackType(null);
@@ -304,6 +359,16 @@ export default function MediaSubmissionForm() {
     });
 
     setValue("privacyAccepted", false, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+
+    setValue("privacyNoticeVersion", PRIVACY_NOTICE_VERSION, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+
+    setValue("privacyNoticeAcceptedAt", "", {
       shouldDirty: true,
       shouldValidate: true,
     });
@@ -340,6 +405,7 @@ export default function MediaSubmissionForm() {
 
     let activeAuthorization: UploadAuthorizationResponse | null = null;
     let submissionConfirmed = false;
+    let preserveUploads = false;
 
     if (!turnstileToken) {
       setFormFeedbackType("error");
@@ -463,6 +529,8 @@ export default function MediaSubmissionForm() {
       const submissionBody = await readApiResponse(submissionResponse);
 
       if (!submissionResponse.ok) {
+        preserveUploads = submissionBody.preserveUploads === true;
+
         throw new Error(
           typeof submissionBody.error === "string"
             ? submissionBody.error
@@ -501,7 +569,7 @@ export default function MediaSubmissionForm() {
 
       // Si la contribución no se confirmó, intentar eliminar las cargas
       // que hayan quedado almacenadas en R2.
-      if (activeAuthorization && !submissionConfirmed) {
+      if (activeAuthorization && !submissionConfirmed && !preserveUploads) {
         try {
           const cancellationResponse = await fetch(
             "/api/media-submissions/cancel",
@@ -586,7 +654,7 @@ export default function MediaSubmissionForm() {
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label htmlFor="fullName" className={labelClassName}>
-                Nombre completo *
+                Nombre completo <span className="text-red-600">*</span>
               </label>
 
               <input
@@ -604,7 +672,7 @@ export default function MediaSubmissionForm() {
 
             <div>
               <label htmlFor="email" className={labelClassName}>
-                Correo electrónico *
+                Correo electrónico <span className="text-red-600">*</span>
               </label>
 
               <input
@@ -662,7 +730,7 @@ export default function MediaSubmissionForm() {
           <div className="space-y-5">
             <div>
               <label htmlFor="title" className={labelClassName}>
-                Título del registro *
+                Título del registro <span className="text-red-600">*</span>
               </label>
 
               <input
@@ -771,12 +839,21 @@ export default function MediaSubmissionForm() {
 
           <label
             htmlFor="submissionFiles"
-            className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface p-8 text-center transition-colors hover:border-secondary hover:bg-surface-secondary"
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center transition-colors ${
+              isDraggingFiles
+                ? "border-secondary bg-secondary/10"
+                : "border-border bg-surface hover:border-secondary hover:bg-surface-secondary"
+            }`}
           >
             <Upload size={32} className="text-secondary" />
 
             <span className="mt-3 text-sm font-semibold text-tertiary">
-              Seleccionar archivos
+              {isDraggingFiles
+                ? "Soltá los archivos para adjuntarlos"
+                : "Arrastrá archivos aquí o hacé clic para seleccionarlos"}
             </span>
 
             <span className="mt-1 text-xs text-foreground/60">
@@ -942,7 +1019,8 @@ export default function MediaSubmissionForm() {
           {contactRequested && (
             <div className="space-y-3 rounded-lg border border-border p-4">
               <p className="text-sm font-medium text-foreground">
-                ¿Por qué medio preferís que te contactemos?
+                ¿Por qué medio preferís que te contactemos?{" "}
+                <span className="text-red-600">*</span>
               </p>
 
               {CONTACT_METHODS.map((method) => (
@@ -1139,29 +1217,38 @@ export default function MediaSubmissionForm() {
               Limpiar formulario
             </button>
 
-            <button
-              type="submit"
-              disabled={!noticeAccepted || !turnstileToken || isSubmitting}
-              className="rounded-md bg-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-tertiary disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {isSubmitting
-                ? "Procesando contribución..."
-                : "Enviar contribución"}
+            <div className="group relative w-full sm:w-auto">
+              <button
+                type="submit"
+                disabled={!noticeAccepted || !turnstileToken || isSubmitting}
+                className="w-full rounded-md bg-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-tertiary hover:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+              >
+                {isSubmitting
+                  ? "Procesando contribución..."
+                  : "Enviar contribución"}
+              </button>
 
-              {noticeAccepted && !turnstileToken && (
-                <p className="text-center text-sm font-medium text-red-600">
-                  Completá la verificación de seguridad para habilitar el envío.
-                </p>
+              {!isSubmitting && (!noticeAccepted || !turnstileToken) && (
+                <div
+                  role="tooltip"
+                  className="pointer-events-none absolute bottom-full right-0 z-20 mb-2 hidden w-max max-w-[min(90vw,24rem)] items-center gap-2 rounded-md bg-gray-900 px-3 py-2 text-left text-xs font-medium text-white shadow-lg group-hover:flex"
+                >
+                  <span>
+                    {!noticeAccepted
+                      ? "Para habilitar el envío, aceptá los acuerdos de privacidad."
+                      : "Completá la verificación de seguridad para habilitar el envío."}
+                  </span>
+                </div>
               )}
-            </button>
+            </div>
           </div>
 
-          {!noticeAccepted && (
+          {requiredFieldsCompleted && !noticeAccepted && (
             <p
               role="status"
               className="text-center text-sm font-medium text-red-600"
             >
-              Para validar los datos, primero tenés que leer y aceptar el aviso
+              Para habilitar el envío, primero tenés que leer y aceptar el aviso
               de privacidad y sus condiciones.
             </p>
           )}

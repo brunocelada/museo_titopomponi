@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import mediaExtensions from "@/config/media-extensions.json";
 
+import { PRIVACY_NOTICE_VERSION } from "@/config/privacy-notice";
+
 // -----------------------------------------------------------------------------
 // Configuración
 // -----------------------------------------------------------------------------
@@ -165,6 +167,12 @@ export const mediaSubmissionSchema = z
 
     privacyAccepted: z.boolean().refine((value) => value, {
       message: "Debés aceptar el aviso de privacidad.",
+    }),
+
+    privacyNoticeVersion: z.literal(PRIVACY_NOTICE_VERSION),
+
+    privacyNoticeAcceptedAt: z.iso.datetime({
+      message: "La fecha de aceptación del aviso no es válida.",
     }),
   })
   .superRefine((data, ctx) => {

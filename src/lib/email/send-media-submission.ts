@@ -20,6 +20,12 @@ interface SendSubmissionEmailInput {
   files: SubmissionEmailFile[];
 }
 
+interface SendSubmissionConfirmationInput {
+  submissionId: string;
+  data: Pick<MediaSubmissionFormValues, "fullName" | "email" | "title">;
+  receivedAt: string;
+}
+
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => {
     const entities: Record<string, string> = {
@@ -38,6 +44,20 @@ function formatFileSize(bytes: number): string {
   return bytes < 1024 * 1024
     ? `${(bytes / 1024).toFixed(0)} KB`
     : `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatDateTime(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("es-AR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "America/Argentina/Buenos_Aires",
+  }).format(date);
 }
 
 export async function sendMediaSubmissionNotification({
@@ -157,9 +177,12 @@ export async function sendMediaSubmissionNotification({
       </ul>
 
       <p style="font-size:12px;color:#777;">
-        Aviso de privacidad: versión provisional v1.
-        Este correo es una notificación de recepción y no constituye
-        una autorización para publicar el material.
+        Aviso de privacidad: versión ${escapeHtml(data.privacyNoticeVersion)}.
+Estado: provisional.
+Fecha de aceptación registrada:
+${escapeHtml(formatDateTime(data.privacyNoticeAcceptedAt))}.
+Este correo es una notificación de recepción y no constituye
+una autorización para publicar el material.
       </p>
     </div>
   `;
@@ -199,6 +222,8 @@ export async function sendMediaSubmissionNotification({
     `Mayoría de edad: ${data.adultConfirmed ? "Sí" : "No"}`,
     `Derechos sobre el material: ${data.materialRightsConfirmed ? "Sí" : "No"}`,
     `Privacidad: ${data.privacyAccepted ? "Sí" : "No"}`,
+    `Versión del aviso: ${data.privacyNoticeVersion}`,
+    `Fecha de aceptación registrada: ${formatDateTime(data.privacyNoticeAcceptedAt)}`,
   ].join("\n");
 
   const { data: emailData, error } = await resend.emails.send({
@@ -212,6 +237,121 @@ export async function sendMediaSubmissionNotification({
 
   if (error) {
     throw new Error(`Resend rechazó el correo: ${error.message}`);
+  }
+
+  return emailData?.id ?? null;
+}
+
+/**
+ * Envía al remitente un comprobante de recepción.
+ *
+ * No incluye archivos ni enlaces privados de descarga.
+ */
+export async function sendMediaSubmissionConfirmation({
+  submissionId,
+  data,
+  receivedAt,
+}: SendSubmissionConfirmationInput): Promise<string | null> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.EMAIL_FROM?.trim();
+
+  const recipients = process.env.MEDIA_SUBMISSIONS_TO?.split(",")
+    .map((email) => email.trim())
+    .filter(Boolean);
+
+  if (!apiKey || !from || !recipients?.length) {
+    throw new Error("La configuración de Resend está incompleta.");
+  }
+
+  const resend = new Resend(apiKey);
+
+  const safeName = escapeHtml(data.fullName);
+  const safeTitle = escapeHtml(data.title);
+  const safeSubmissionId = escapeHtml(submissionId);
+  const formattedReceivedAt = escapeHtml(formatDateTime(receivedAt));
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#333;">
+      <h1>Museo Tito Pomponi</h1>
+
+      <p>Hola ${safeName}:</p>
+
+      <p>
+        Recibimos correctamente tu contribución mediante el formulario
+        del sitio web del Museo Tito Pomponi.
+      </p>
+
+      <hr />
+
+      <h2>Comprobante de recepción</h2>
+
+      <p>
+        <strong>Identificador:</strong><br />
+        ${safeSubmissionId}
+      </p>
+
+      <p>
+        <strong>Material:</strong><br />
+        ${safeTitle}
+      </p>
+
+      <p>
+        <strong>Fecha de recepción:</strong><br />
+        ${formattedReceivedAt}
+      </p>
+
+      <hr />
+
+      <p>
+        Este mensaje confirma la recepción de tu contribución.
+        No significa que el material haya sido aprobado, incorporado
+        a una colección o autorizado para su publicación o difusión.
+      </p>
+
+      <p>
+        Conservá este correo y el identificador de recepción
+        para cualquier consulta posterior.
+      </p>
+
+      <p style="font-size:12px;color:#777;">
+        Este es un mensaje automático del sitio web del Museo Tito Pomponi.
+      </p>
+    </div>
+  `;
+
+  const text = [
+    "MUSEO TITO POMPONI",
+    "COMPROBANTE DE RECEPCIÓN",
+    "",
+    `Hola ${data.fullName}:`,
+    "",
+    "Recibimos correctamente tu contribución mediante el formulario del sitio web.",
+    "",
+    `Identificador: ${submissionId}`,
+    `Material: ${data.title}`,
+    `Fecha de recepción: ${formatDateTime(receivedAt)}`,
+    "",
+    "Este mensaje confirma la recepción de tu contribución.",
+    "No significa que el material haya sido aprobado, incorporado a una colección o autorizado para su publicación o difusión.",
+    "",
+    "Conservá este correo y el identificador de recepción para cualquier consulta posterior.",
+    "",
+    "Museo Tito Pomponi",
+  ].join("\n");
+
+  const { data: emailData, error } = await resend.emails.send({
+    from,
+    to: data.email,
+    replyTo: recipients[0]!,
+    subject: "Recibimos tu contribución - Museo Tito Pomponi",
+    html,
+    text,
+  });
+
+  if (error) {
+    throw new Error(
+      `Resend rechazó el correo de confirmación: ${error.message}`,
+    );
   }
 
   return emailData?.id ?? null;

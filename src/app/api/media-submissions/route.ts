@@ -11,14 +11,22 @@ import {
   deleteR2Object,
   getR2ObjectContent,
   getR2ObjectMetadata,
+  markR2SubmissionReceived,
+  markR2SubmissionAntivirusResult,
   releaseR2SubmissionClaim,
+  type R2ContributorNotification,
+  type R2InfectedFile,
 } from "@/lib/storage/r2";
 
 import { verifyUploadedFileContent } from "@/lib/storage/verify-upload";
 
-import { sendMediaSubmissionNotification } from "@/lib/email/send-media-submission";
+import {
+  sendMediaSubmissionConfirmation,
+  sendMediaSubmissionNotification,
+} from "@/lib/email/send-media-submission";
 
 import { checkRateLimit, getRateLimitHeaders } from "@/lib/security/rate-limit";
+import { scanBufferWithClamAV } from "@/lib/security/clamav";
 
 // -----------------------------------------------------------------------------
 // Configuración
@@ -262,6 +270,11 @@ export async function POST(request: Request) {
   // Verificar archivos almacenados
   // ---------------------------------------------------------------------------
 
+  const validatedFiles: {
+    originalName: string;
+    buffer: Buffer;
+  }[] = [];
+
   try {
     for (const file of manifest.files) {
       let metadata;
@@ -321,6 +334,11 @@ export async function POST(request: Request) {
           `El contenido de "${file.originalName}" no coincide con su formato declarado.`,
         );
       }
+
+      validatedFiles.push({
+        originalName: file.originalName,
+        buffer: objectContent.buffer,
+      });
     }
   } catch (error) {
     if (error instanceof InvalidUploadedFileError) {
@@ -348,40 +366,32 @@ export async function POST(request: Request) {
   }
 
   // ---------------------------------------------------------------------------
-  // Generar enlaces privados de descarga
-  // ---------------------------------------------------------------------------
-
-  let emailFiles: {
-    originalName: string;
-    size: number;
-    downloadUrl: string;
-  }[];
-
-  try {
-    emailFiles = await Promise.all(
-      manifest.files.map(async (file) => ({
-        originalName: file.originalName,
-        size: file.size,
-        downloadUrl: await createR2DownloadUrl(file.key),
-      })),
-    );
-  } catch {
-    return jsonResponse(
-      {
-        error: "No se pudieron generar los enlaces privados de descarga.",
-      },
-      503,
-    );
-  }
-
-  // ---------------------------------------------------------------------------
   // Evitar procesar dos veces la misma contribución
   // ---------------------------------------------------------------------------
+
+  const serverRecordedAt = new Date().toISOString();
+
+  const submissionData = {
+    ...formValidation.data,
+    privacyNoticeAcceptedAt: serverRecordedAt,
+  };
+
+  const totalBytes = manifest.files.reduce(
+    (total, file) => total + file.size,
+    0,
+  );
 
   let claimed: boolean;
 
   try {
-    claimed = await claimR2Submission(submissionId);
+    claimed = await claimR2Submission(submissionId, {
+      filesCount: manifest.files.length,
+      totalBytes,
+      privacyNotice: {
+        version: submissionData.privacyNoticeVersion,
+        acceptedAt: serverRecordedAt,
+      },
+    });
   } catch {
     return jsonResponse(
       {
@@ -401,26 +411,140 @@ export async function POST(request: Request) {
   }
 
   // ---------------------------------------------------------------------------
-  // Enviar notificación al museo
+  // Análisis antivirus
   // ---------------------------------------------------------------------------
 
+  const infectedFiles: R2InfectedFile[] = [];
+  let filesScanned = 0;
+
+  let antivirusStatus: "not_required" | "clean" | "infected" | "error" =
+    validatedFiles.length === 0 ? "not_required" : "clean";
+
+  if (validatedFiles.length > 0) {
+    try {
+      for (const file of validatedFiles) {
+        const scanResult = await scanBufferWithClamAV(file.buffer);
+
+        filesScanned += 1;
+
+        if (scanResult.status === "infected") {
+          infectedFiles.push({
+            originalName: file.originalName,
+            signature: scanResult.signature,
+          });
+
+          antivirusStatus = "infected";
+          break;
+        }
+      }
+    } catch (error) {
+      antivirusStatus = "error";
+
+      console.error("[media-submissions] Error de ClamAV:", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        filesScanned,
+      });
+    }
+
+    try {
+      await markR2SubmissionAntivirusResult(submissionId, {
+        status: antivirusStatus,
+        scannedAt: new Date().toISOString(),
+        filesScanned,
+        infectedFiles,
+      });
+    } catch (error) {
+      console.error(
+        "[media-submissions] No se pudo registrar el resultado antivirus:",
+        {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        },
+      );
+
+      return jsonResponse(
+        {
+          error:
+            "No se pudo registrar el resultado del análisis. La contribución permanece aislada y no fue enviada.",
+          preserveUploads: true,
+        },
+        503,
+      );
+    }
+  }
+
+  // No continuar cuando ClamAV no pudo completar el análisis.
+  if (antivirusStatus === "error") {
+    return jsonResponse(
+      {
+        error:
+          "No pudimos completar el análisis antivirus. Los archivos permanecen en almacenamiento privado y la contribución no fue enviada.",
+        preserveUploads: true,
+      },
+      503,
+    );
+  }
+
+  // No enviar ni generar enlaces si se detectó una amenaza.
+  if (antivirusStatus === "infected") {
+    return jsonResponse(
+      {
+        error:
+          "Uno de los archivos fue identificado como potencialmente malicioso. La contribución no fue enviada y los archivos quedaron aislados para revisión.",
+        preserveUploads: true,
+      },
+      422,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Generar enlaces privados de descarga
+  // ---------------------------------------------------------------------------
+
+  let emailFiles: {
+    originalName: string;
+    size: number;
+    downloadUrl: string;
+  }[];
+
   try {
-    const emailId = await sendMediaSubmissionNotification({
-      submissionId,
-      data: formValidation.data,
-      files: emailFiles,
-    });
+    emailFiles = await Promise.all(
+      manifest.files.map(async (file) => ({
+        originalName: file.originalName,
+        size: file.size,
+        downloadUrl: await createR2DownloadUrl(file.key),
+      })),
+    );
+  } catch {
+    // No se envió ningún correo. Liberamos la reserva para que el
+    // formulario pueda cancelar y limpiar las cargas temporales.
+    try {
+      await releaseR2SubmissionClaim(submissionId);
+    } catch {
+      console.error(
+        "[media-submissions] No se pudo liberar la marca después del error de enlaces.",
+      );
+    }
 
     return jsonResponse(
       {
-        success: true,
-        submissionId,
-        filesReceived: manifest.files.length,
-        emailId,
-        message: "La contribución fue recibida correctamente.",
+        error: "No se pudieron generar los enlaces privados de descarga.",
       },
-      201,
+      503,
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Enviar notificación al museo
+  // ---------------------------------------------------------------------------
+
+  let emailId: string | null;
+
+  try {
+    emailId = await sendMediaSubmissionNotification({
+      submissionId,
+      data: submissionData,
+      files: emailFiles,
+    });
   } catch (error) {
     // Si Resend rechaza el envío, se libera la marca para permitir
     // un nuevo intento con el mismo token.
@@ -444,4 +568,79 @@ export async function POST(request: Request) {
       502,
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // Enviar comprobante al remitente
+  // ---------------------------------------------------------------------------
+
+  let confirmationEmailId: string | null = null;
+
+  let contributorNotification: R2ContributorNotification = {
+    status: "failed",
+    messageId: null,
+    sentAt: null,
+  };
+
+  try {
+    confirmationEmailId = await sendMediaSubmissionConfirmation({
+      submissionId,
+      data: {
+        fullName: submissionData.fullName,
+        email: submissionData.email,
+        title: submissionData.title,
+      },
+      receivedAt: serverRecordedAt,
+    });
+
+    contributorNotification = {
+      status: "sent",
+      messageId: confirmationEmailId,
+      sentAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    // La contribución ya fue notificada al museo.
+    // El fallo del comprobante no debe cancelar la recepción.
+    console.error(
+      "[media-submissions] Error enviando comprobante al remitente:",
+      {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Finalizar el marcador de recepción
+  // ---------------------------------------------------------------------------
+
+  try {
+    await markR2SubmissionReceived(
+      submissionId,
+      emailId,
+      contributorNotification,
+    );
+  } catch (error) {
+    console.error("[media-submissions] No se pudo actualizar el marcador:", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Respuesta final
+  // ---------------------------------------------------------------------------
+
+  const confirmationEmailSent = contributorNotification.status === "sent";
+
+  return jsonResponse(
+    {
+      success: true,
+      submissionId,
+      filesReceived: manifest.files.length,
+      emailId,
+      confirmationEmailSent,
+      message: confirmationEmailSent
+        ? "La contribución fue recibida correctamente. Enviamos un comprobante al correo indicado."
+        : "La contribución fue recibida correctamente, pero no pudimos enviar el comprobante por correo. Conservá tu identificador de recepción.",
+    },
+    201,
+  );
 }

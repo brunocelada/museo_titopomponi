@@ -1,0 +1,14 @@
+services:
+  clamav:
+    image: clamav/clamav:1.5
+    container_name: museo-clamav
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:3310:3310"
+
+    volumes:
+      - clamav-db:/var/lib/clamav
+
+volumes:
+  clamav-db:
